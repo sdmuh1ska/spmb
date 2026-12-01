@@ -8,7 +8,7 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Hasil Observasi Peserta Didik</title>
+  <title>Portal SPMB SD Muh 1 SKA</title>
 
 <style>
 
@@ -1458,6 +1458,38 @@
 
 
 </style>
+<style id="cssSaudara">
+.badge-saudara{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fff4cc;color:#8a5a00;border:1px solid #f1d27a;font-size:11px;font-weight:700;white-space:nowrap;}
+tr.baris-saudara td{background:#fffbea;}
+.dialog-saudara{margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid #ead2e3;background:#fff;}
+.dialog-saudara-tanya{font-weight:700;color:#4a1a40;font-size:14px;margin-bottom:8px;}
+.dialog-saudara-opsi{display:flex;gap:10px;}
+.dialog-saudara-opsi label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:2px solid #e2e8f0;border-radius:10px;cursor:pointer;font-weight:700;color:#334155;}
+.dialog-saudara-opsi label:has(input:checked){border-color:#7a2d6b;background:#f6ebf3;color:#4a1a40;}
+.dialog-btn-ya:disabled{opacity:.45;cursor:not-allowed;}
+</style>
+<style id="cssEditObs">
+.btn-edit-obs{background:#f3e8f1;color:#4a1a40;border:1px solid #d9b8d3;border-radius:8px;padding:5px 10px;font-weight:600;cursor:pointer;font-size:12px;}
+.btn-edit-obs:hover{background:#e9d3e5;}
+#editObsOverlay{position:fixed;inset:0;background:rgba(30,10,28,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;}
+.eo-box{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;}
+.eo-head{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 16px;border-bottom:1px solid #e2e8f0;}
+.eo-x{border:0;background:none;font-size:20px;cursor:pointer;color:#64748b;}
+.eo-tabs{display:flex;gap:6px;padding:10px 16px 0;}
+.eo-tab{border:1px solid #d9b8d3;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;}
+.eo-tab.aktif{background:#7a2d6b;color:#fff;border-color:#7a2d6b;}
+.eo-body{overflow:auto;padding:8px 16px;flex:1;min-height:0;}
+.eo-kelompok{margin:12px 0 4px;font-weight:700;color:#7a2d6b;font-size:13px;}
+.eo-baris{padding:8px 0;border-bottom:1px solid #f1f5f9;}
+.eo-ind{font-size:13px;margin-bottom:4px;}
+.eo-pilih{display:flex;flex-wrap:wrap;gap:12px;}
+.eo-opsi{font-size:13px;cursor:pointer;}
+.eo-foot{padding:12px 16px;border-top:1px solid #e2e8f0;background:#faf7fa;}
+.eo-ringkas{margin-bottom:8px;font-size:14px;}
+.eo-btn{padding:9px 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-weight:600;}
+.eo-btn.utama{background:#7a2d6b;color:#fff;border-color:#7a2d6b;}
+.eo-btn:disabled{opacity:.6;cursor:wait;}
+</style>
 </head>
 
 <body>
@@ -1885,6 +1917,7 @@
       getPengaturanAdmin:     ['getPengaturanAdmin', []],
       getDaftarObserver:      ['getDaftarObserver', ['idGuru']],
       getHasilObservasiAdmin: ['getHasilObservasiAdmin', ['idPetugas']],
+      getDetailObservasiAdmin: ['getDetailObservasiAdmin', ['idPetugas','idCalon']],
       getPengaturanGelombang: ['getPengaturanGelombang', ['idPetugas']],
       getDataGelombangCalon: ['getDataGelombangCalon', ['idPetugas']],
       getDataPembayaran:      ['getDataPembayaran', ['idPetugas']],
@@ -1900,6 +1933,7 @@
       loginUser:           'login',
       simpanCheckIn:       'simpanCheckIn',
       simpanObservasi:     'simpanObservasi',
+      editObservasiAdmin:  'editObservasiAdmin',
       simpanPengaturan:    'simpanPengaturan',
       pilihTahunAjaran: 'pilihTahunAjaran',
       generateAkunPeserta: 'generateAkunPeserta',
@@ -7353,6 +7387,16 @@ function kembaliDetailCalon() {
           <option value="DATA BELUM LENGKAP">Data belum lengkap</option>
         </select>
 
+        <select
+          id="filterSaudaraAdmin"
+          onchange="filterHasilAdmin()"
+          aria-label="Filter saudara kandung"
+          style="padding:12px 14px; border:1px solid #d1d5db; border-radius:10px; font-size:15px; font-family:inherit; background:white;"
+        >
+          <option value="">Semua calon</option>
+          <option value="YA">⭐ Ada saudara di sekolah</option>
+        </select>
+
         <button
           type="button"
           id="btnMuatHasilAdmin"
@@ -7384,12 +7428,13 @@ function kembaliDetailCalon() {
               <th>NILAI_2</th>
               <th>HASIL_2</th>
               <th>HASIL_AKHIR</th>
+              <th>AKSI</th>
             </tr>
           </thead>
 
           <tbody id="bodyHasilAdmin">
             <tr>
-              <td colspan="7" style="padding:20px; text-align:center;">
+              <td colspan="8" style="padding:20px; text-align:center;">
                 ⏳ Memuat hasil observasi...
               </td>
             </tr>
@@ -8440,7 +8485,7 @@ function konfirmasiCheckIn(calon) {
 
   tampilkanDialogCheckIn(
     calon,
-    function() { prosesSimpanCheckIn(calon); },
+    function(jawaban) { prosesSimpanCheckIn(calon, jawaban); },
     function() { if (input) input.focus(); }
   );
 }
@@ -8488,6 +8533,14 @@ function tampilkanDialogCheckIn(calon, saatSetuju, saatBatal) {
           <span>Ruang observasi akan ditentukan otomatis berdasarkan urutan Check In.</span>
         </div>
 
+        <div class="dialog-saudara">
+          <div class="dialog-saudara-tanya">Apakah calon memiliki saudara kandung yang bersekolah di sini?</div>
+          <div class="dialog-saudara-opsi">
+            <label><input type="radio" name="saudaraSekolah" value="YA"> Ya</label>
+            <label><input type="radio" name="saudaraSekolah" value="TIDAK"> Tidak</label>
+          </div>
+        </div>
+
         <div class="dialog-info" style="margin-top:10px;">
           <span aria-hidden="true">🧾</span>
           <span>Kwitansi pembayaran pendaftaran akan dicetak otomatis. Pastikan biaya pendaftaran sudah diterima.</span>
@@ -8509,15 +8562,27 @@ function tampilkanDialogCheckIn(calon, saatSetuju, saatBatal) {
 
   let selesai = false;
 
+  function jawabanSaudara() {
+    const r = lapisan.querySelector('input[name="saudaraSekolah"]:checked');
+    return r ? r.value : '';
+  }
+
+  tombolYa.disabled = true;
+  lapisan.querySelectorAll('input[name="saudaraSekolah"]').forEach(function(r) {
+    r.addEventListener('change', function() { tombolYa.disabled = !jawabanSaudara(); });
+  });
+
   function tutup(setuju) {
     if (selesai) return;
+    if (setuju && !jawabanSaudara()) return;
     selesai = true;
+    const jawaban = jawabanSaudara();
 
     document.removeEventListener('keydown', tekanTombol, true);
     lapisan.remove();
 
     if (setuju) {
-      saatSetuju();
+      saatSetuju(jawaban);
     } else {
       if (fokusSebelumnya && fokusSebelumnya.focus) {
         try { fokusSebelumnya.focus(); } catch (e) {}
@@ -8536,7 +8601,8 @@ function tampilkanDialogCheckIn(calon, saatSetuju, saatBatal) {
 
     // Fokus tetap berada di dalam dialog
     if (e.key === 'Tab') {
-      const urutan = [tombolBatal, tombolYa];
+      const urutan = Array.from(lapisan.querySelectorAll('input[name="saudaraSekolah"]'))
+        .concat([tombolBatal]).concat(tombolYa.disabled ? [] : [tombolYa]);
       const indeks = urutan.indexOf(document.activeElement);
 
       e.preventDefault();
@@ -8559,12 +8625,13 @@ function tampilkanDialogCheckIn(calon, saatSetuju, saatBatal) {
 
   document.addEventListener('keydown', tekanTombol, true);
 
-  tombolYa.focus();
+  const radioPertama = lapisan.querySelector('input[name="saudaraSekolah"]');
+  if (radioPertama) radioPertama.focus();
 }
 
 
 /* Menyimpan Check In setelah dikonfirmasi */
-function prosesSimpanCheckIn(calon) {
+function prosesSimpanCheckIn(calon, saudaraSekolah) {
   const user = window.userLogin;
   const input = document.getElementById('cariCalonCheckIn');
 
@@ -8674,7 +8741,8 @@ function prosesSimpanCheckIn(calon) {
     })
     .simpanCheckIn({
       idCalon: calon.idCalon,
-      idPetugas: user.id
+      idPetugas: user.id,
+      saudaraSekolah: saudaraSekolah
     });
 }
 
@@ -10583,7 +10651,7 @@ function muatHasilAdmin() {
   if (tbody) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="padding:20px;text-align:center;">
+        <td colspan="8" style="padding:20px;text-align:center;">
           ⏳ Memuat hasil observasi...
         </td>
       </tr>`;
@@ -10600,7 +10668,7 @@ function muatHasilAdmin() {
     if (tbody) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="padding:20px;text-align:center;color:#b91c1c;">
+          <td colspan="8" style="padding:20px;text-align:center;color:#b91c1c;">
             ❌ ${escapeHtml(pesan)}
           </td>
         </tr>`;
@@ -10670,8 +10738,12 @@ function filterHasilAdmin() {
 
   const kata = String(input ? input.value : '').trim().toLowerCase();
   const hasilDipilih = pilihan ? pilihan.value : '';
+  const fs = document.getElementById('filterSaudaraAdmin');
+  const hanyaSaudara = !!(fs && fs.value === 'YA');
 
   const daftar = window.dataHasilAdmin.filter(function(item) {
+    if (hanyaSaudara && !item.saudara) return false;
+
     if (
       hasilDipilih &&
       String(item.hasilAkhir || '').trim().toUpperCase() !== hasilDipilih
@@ -10696,7 +10768,8 @@ function tampilkanHasilAdmin(daftar) {
 
   if (jumlah) {
     jumlah.textContent =
-      daftar.length + ' dari ' + window.dataHasilAdmin.length + ' calon';
+      daftar.length + ' dari ' + window.dataHasilAdmin.length + ' calon · ⭐ ' +
+      window.dataHasilAdmin.filter(function(d) { return d.saudara; }).length + ' ada saudara di sekolah';
   }
 
   if (!tbody) return;
@@ -10704,7 +10777,7 @@ function tampilkanHasilAdmin(daftar) {
   if (!window.dataHasilAdmin.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="padding:22px;text-align:center;color:#64748b;">
+        <td colspan="8" style="padding:22px;text-align:center;color:#64748b;">
           Belum ada data pada sheet HASIL.
         </td>
       </tr>`;
@@ -10714,7 +10787,7 @@ function tampilkanHasilAdmin(daftar) {
   if (!daftar.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="padding:22px;text-align:center;color:#64748b;">
+        <td colspan="8" style="padding:22px;text-align:center;color:#64748b;">
           Tidak ada data yang sesuai pencarian.
         </td>
       </tr>`;
@@ -10723,16 +10796,180 @@ function tampilkanHasilAdmin(daftar) {
 
   tbody.innerHTML = daftar.map(function(item) {
     return `
-      <tr>
+      <tr${item.saudara ? ' class="baris-saudara"' : ''}>
         <td><strong>${escapeHtml(item.idCalon)}</strong></td>
-        <td>${escapeHtml(item.nama)}</td>
+        <td>${escapeHtml(item.nama)}${item.saudara ? ' <span class="badge-saudara" title="Memiliki saudara kandung yang bersekolah di sini">⭐ Saudara</span>' : ''}</td>
         <td>${formatNilaiHasilAdmin(item.nilai1)}</td>
         <td>${badgeHasilAdmin(item.hasil1)}</td>
         <td>${formatNilaiHasilAdmin(item.nilai2)}</td>
         <td>${badgeHasilAdmin(item.hasil2)}</td>
         <td>${badgeHasilAdmin(item.hasilAkhir)}</td>
+        <td>${(String(item.hasil1 || '').trim() || Number(item.nilai1) > 0)
+          ? `<button type="button" class="btn-edit-obs" data-id="${escapeHtml(item.idCalon)}" onclick="bukaEditObservasi(this.dataset.id)">✏️ Edit</button>`
+          : '<span style="color:#94a3b8;">-</span>'}</td>
       </tr>`;
   }).join('');
+}
+
+/* =====================================================
+   KOREKSI OBSERVASI (ADMIN)
+===================================================== */
+window.editObs = { data: null, aktif: 0 };
+
+function eoGalat_(pesan) {
+  document.getElementById('eoIsi').innerHTML =
+    '<p style="color:#991b1b;padding:16px;">' + escapeHtml(pesan || 'Gagal memuat data.') +
+    '</p><div style="padding:0 16px 16px;"><button type="button" class="eo-btn" onclick="tutupEditObservasi()">Tutup</button></div>';
+}
+
+function bukaEditObservasi(idCalon) {
+  if (!adminCheckInValid()) return;
+  tutupEditObservasi();
+
+  const ov = document.createElement('div');
+  ov.id = 'editObsOverlay';
+  ov.innerHTML = '<div class="eo-box"><div id="eoIsi" style="padding:30px;text-align:center;">⏳ Memuat formulir observasi...</div></div>';
+  document.body.appendChild(ov);
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (!res || !res.success) { eoGalat_(res && res.message); return; }
+      window.editObs.data = res;
+      renderEditObservasi(res.observasi[0].kesempatan);
+    })
+    .withFailureHandler(function(err) { eoGalat_(err && err.message); })
+    .getDetailObservasiAdmin(window.userLogin.id, idCalon);
+}
+
+function tutupEditObservasi() {
+  const ov = document.getElementById('editObsOverlay');
+  if (ov) ov.remove();
+}
+
+function renderEditObservasi(kesempatan) {
+  const d = window.editObs.data;
+  window.editObs.aktif = kesempatan;
+  const obs = d.observasi.find(function(o) { return o.kesempatan === kesempatan; });
+  const isi = document.getElementById('eoIsi');
+  if (!obs || !isi) return;
+
+  const tab = d.observasi.length > 1
+    ? '<div class="eo-tabs">' + d.observasi.map(function(o) {
+        return '<button type="button" class="eo-tab' + (o.kesempatan === kesempatan ? ' aktif' : '') +
+          '" onclick="renderEditObservasi(' + o.kesempatan + ')">Observasi ke-' + o.kesempatan + '</button>';
+      }).join('') + '</div>'
+    : '';
+
+  let kelompokTerakhir = null;
+  const baris = d.master.map(function(m) {
+    const nilaiSekarang = obs.indikator[m.kode];
+    let head = '';
+    if (m.kelompok !== kelompokTerakhir) {
+      kelompokTerakhir = m.kelompok;
+      head = '<div class="eo-kelompok">' + escapeHtml(m.kelompok) + '</div>';
+    }
+    const pilihan = [[m.nilaiBaik, 'Baik'], [m.nilaiCukup, 'Cukup'], [m.nilaiKurang, 'Kurang']].map(function(o) {
+      return '<label class="eo-opsi"><input type="radio" name="eo_' + m.kode + '" value="' + o[0] + '"' +
+        (Number(nilaiSekarang) === Number(o[0]) ? ' checked' : '') + ' onchange="hitungEditObservasi()"> ' +
+        o[1] + ' (' + o[0] + ')</label>';
+    }).join('');
+    return head + '<div class="eo-baris"><div class="eo-ind"><b>' + escapeHtml(m.kode) + '</b> ' +
+      escapeHtml(m.indikator) + '</div><div class="eo-pilih">' + pilihan + '</div></div>';
+  }).join('');
+
+  isi.style.cssText = 'display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;';
+  isi.innerHTML =
+    '<div class="eo-head"><div><h3 style="margin:0;">Koreksi Observasi</h3>' +
+    '<div style="color:#64748b;font-size:13px;">' + escapeHtml(d.nama) + ' · ' + escapeHtml(d.idCalon) +
+    (obs.namaGuru ? ' · Observer: ' + escapeHtml(obs.namaGuru) : '') + '</div></div>' +
+    '<button type="button" class="eo-x" onclick="tutupEditObservasi()">✕</button></div>' +
+    tab +
+    '<div class="eo-body">' + baris + '</div>' +
+    '<div class="eo-foot">' +
+    '<div id="eoRingkas" class="eo-ringkas"></div>' +
+    '<label style="font-weight:600;font-size:13px;">Alasan koreksi (wajib)</label>' +
+    '<input id="eoAlasan" type="text" maxlength="200" placeholder="Contoh: salah klik indikator I05 saat input" ' +
+    'style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0 8px;box-sizing:border-box;">' +
+    '<div id="eoPesan" style="display:none;padding:9px;border-radius:8px;margin-bottom:8px;font-size:13px;"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+    '<button type="button" class="eo-btn" onclick="tutupEditObservasi()">Batal</button>' +
+    '<button type="button" id="eoSimpan" class="eo-btn utama" onclick="simpanEditObservasi()">Simpan Koreksi</button>' +
+    '</div></div>';
+
+  hitungEditObservasi();
+}
+
+function bacaEditObservasi_() {
+  const d = window.editObs.data;
+  const nilai = {};
+  let lengkap = true, total = 0;
+  d.master.forEach(function(m) {
+    const r = document.querySelector('input[name="eo_' + m.kode + '"]:checked');
+    if (!r) { lengkap = false; return; }
+    nilai[m.kode] = Number(r.value);
+    total += Number(r.value);
+  });
+  return { nilai: nilai, total: total, lengkap: lengkap };
+}
+
+function hasilEditObservasi_(nilai, kesempatan, batas) {
+  if (nilai >= batas.diterima) return 'DITERIMA';
+  if (kesempatan === 1) return nilai >= batas.belumDiterima ? 'BELUM DITERIMA' : 'TIDAK DITERIMA';
+  return 'TIDAK DITERIMA';
+}
+
+function hitungEditObservasi() {
+  const d = window.editObs.data;
+  const obs = d.observasi.find(function(o) { return o.kesempatan === window.editObs.aktif; });
+  const el = document.getElementById('eoRingkas');
+  if (!obs || !el) return;
+  const b = bacaEditObservasi_();
+  const nilaiBaru = b.total / 16 * 10;
+  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs.kesempatan, d.batas);
+  const lama = obs.nilai === null ? '-' : (Math.round(obs.nilai * 100) / 100);
+  el.innerHTML = 'Sebelum: <b>' + lama + '</b> (' + escapeHtml(obs.hasil) + ') &nbsp;→&nbsp; Sesudah: <b>' +
+    (Math.round(nilaiBaru * 100) / 100) + '</b> (' + hasilBaru + ')';
+}
+
+function simpanEditObservasi() {
+  const d = window.editObs.data;
+  const obs = d.observasi.find(function(o) { return o.kesempatan === window.editObs.aktif; });
+  const alasan = (document.getElementById('eoAlasan').value || '').trim();
+  const b = bacaEditObservasi_();
+
+  if (!b.lengkap) { tampilkanKotakPesan('eoPesan', 'Semua indikator harus terisi.', 'error'); return; }
+  if (alasan.length < 5) { tampilkanKotakPesan('eoPesan', 'Alasan koreksi wajib diisi (minimal 5 karakter).', 'error'); return; }
+
+  const nilaiBaru = b.total / 16 * 10;
+  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs.kesempatan, d.batas);
+  if (!confirm('Simpan koreksi observasi ke-' + obs.kesempatan + ' untuk ' + d.nama + '?\n\nHasil menjadi ' +
+      hasilBaru + ' (nilai ' + (Math.round(nilaiBaru * 100) / 100) + ').\nPerubahan ini dicatat di Riwayat Perubahan.')) return;
+
+  const data = { idPetugas: window.userLogin.id, idObs: obs.idObs, alasan: alasan };
+  Object.keys(b.nilai).forEach(function(k) { data[k] = b.nilai[k]; });
+
+  const tombol = document.getElementById('eoSimpan');
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan Koreksi';
+      if (!res || !res.success) {
+        tampilkanKotakPesan('eoPesan', (res && res.message) || 'Gagal menyimpan.', 'error');
+        return;
+      }
+      tutupEditObservasi();
+      alert('Koreksi tersimpan. Hasil: ' + res.hasilBaru);
+      muatHasilAdmin();
+    })
+    .withFailureHandler(function(err) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan Koreksi';
+      tampilkanKotakPesan('eoPesan', (err && err.message) || 'Gagal menyimpan.', 'error');
+    })
+    .editObservasiAdmin(data);
 }
 
 /* =====================================================
