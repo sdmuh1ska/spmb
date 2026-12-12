@@ -7179,21 +7179,18 @@ function kembaliDetailCalon() {
       </div>
 
       <div class="stat-card">
-        <div class="stat-label">Diterima</div>
-        <div id="statObsDiterima" class="stat-number" style="color:#166534;">0</div>
+        <div class="stat-label">Nilai di Atas KKM</div>
+        <div id="statObsAtasKkm" class="stat-number" style="color:#166534;">0</div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-label">Belum Diterima</div>
-        <div id="statObsBelum" class="stat-number" style="color:#92400e;">0</div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-label">Tidak Diterima</div>
-        <div id="statObsTidak" class="stat-number" style="color:#991b1b;">0</div>
+        <div class="stat-label">Nilai di Bawah KKM</div>
+        <div id="statObsBawahKkm" class="stat-number" style="color:#991b1b;">0</div>
       </div>
 
     </div>
+
+    <div id="ringkasDiterimaKkm" class="welcome-card" style="padding:14px 20px;font-size:14px;color:#334155;line-height:1.7;"></div>
 
 
     <!-- PENCARIAN -->
@@ -7343,21 +7340,18 @@ function kembaliDetailCalon() {
       </div>
 
       <div class="stat-card">
-        <div class="stat-label">Diterima</div>
-        <div id="statHasilDiterima" class="stat-number" style="color:#166534;">0</div>
+        <div class="stat-label">Nilai di Atas KKM</div>
+        <div id="statHasilAtasKkm" class="stat-number" style="color:#166534;">0</div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-label">Belum Diterima</div>
-        <div id="statHasilBelum" class="stat-number" style="color:#92400e;">0</div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-label">Tidak Diterima</div>
-        <div id="statHasilTidak" class="stat-number" style="color:#991b1b;">0</div>
+        <div class="stat-label">Nilai di Bawah KKM</div>
+        <div id="statHasilBawahKkm" class="stat-number" style="color:#991b1b;">0</div>
       </div>
 
     </div>
+
+    <div id="ringkasHasilKkm" class="welcome-card" style="padding:14px 20px;font-size:14px;color:#334155;line-height:1.7;"></div>
 
 
     <!-- PENCARIAN -->
@@ -8970,6 +8964,7 @@ function muatDataObservasi() {
 
       window.dataObservasiAdmin = Array.isArray(hasil.data) ? hasil.data : [];
       window.masterIndikatorObservasi = hasil.master || {};
+      window.kkmObservasi = Number.isFinite(Number(hasil.kkm)) ? Number(hasil.kkm) : 75;
 
       hitungRingkasanObservasi();
       filterDataObservasi();
@@ -8993,27 +8988,52 @@ function muatDataObservasi() {
 }
 
 
-/* Ringkasan jumlah per hasil */
+/* Ringkasan jumlah: total, di atas KKM, di bawah KKM */
 function hitungRingkasanObservasi() {
   const data = window.dataObservasiAdmin;
+  const kkm = Number(window.kkmObservasi);
 
-  function hitung(hasil) {
-    return data.filter(function(item) {
-      return String(item.hasil || '').trim().toUpperCase() === hasil;
-    }).length;
+  function nilaiDari(item) {
+    const n = Number(String(item.nilai).replace(',', '.'));
+    return item.nilai === '' || item.nilai === null || item.nilai === undefined || !Number.isFinite(n) ? null : n;
   }
+
+  function hitung(daftar) {
+    let atas = 0, bawah = 0;
+    daftar.forEach(function(item) {
+      const n = nilaiDari(item);
+      if (n === null) return;
+      if (n >= kkm) atas++; else bawah++;
+    });
+    return { atas: atas, bawah: bawah };
+  }
+
+  const semua = hitung(data);
+  const diterima = data.filter(function(item) {
+    return String(item.hasil || '').trim().toUpperCase() === 'DITERIMA';
+  });
+  const dt = hitung(diterima);
 
   const isi = {
     statObsTotal: data.length,
-    statObsDiterima: hitung('DITERIMA'),
-    statObsBelum: hitung('BELUM DITERIMA'),
-    statObsTidak: hitung('TIDAK DITERIMA')
+    statObsAtasKkm: semua.atas,
+    statObsBawahKkm: semua.bawah
   };
 
   Object.keys(isi).forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.textContent = isi[id];
   });
+
+  const ringkas = document.getElementById('ringkasDiterimaKkm');
+  if (ringkas) {
+    const fmt = String(Math.round(kkm * 100) / 100).replace('.', ',');
+    ringkas.innerHTML =
+      'KKM saat ini: <b>' + escapeHtml(fmt) + '</b> (nilai sama dengan KKM dihitung di atas KKM; ubah di Pengaturan). ' +
+      'Dari <b>' + diterima.length + '</b> observasi berhasil <span class="status-sudah">DITERIMA</span>: ' +
+      '<b style="color:#166534;">' + dt.atas + '</b> di atas KKM dan ' +
+      '<b style="color:#991b1b;">' + dt.bawah + '</b> di bawah KKM.';
+  }
 }
 
 
@@ -10695,6 +10715,7 @@ function muatHasilAdmin() {
       }
 
       window.dataHasilAdmin = Array.isArray(hasil.data) ? hasil.data : [];
+      window.kkmHasilAdmin = Number.isFinite(Number(hasil.kkm)) ? Number(hasil.kkm) : 75;
 
       hitungRingkasanHasilAdmin();
       filterHasilAdmin();
@@ -10716,24 +10737,53 @@ function muatHasilAdmin() {
 /* Ringkasan berdasarkan HASIL_AKHIR */
 function hitungRingkasanHasilAdmin() {
   const data = window.dataHasilAdmin;
+  const kkm = Number(window.kkmHasilAdmin);
 
-  function hitung(hasil) {
-    return data.filter(function(item) {
-      return String(item.hasilAkhir || '').trim().toUpperCase() === hasil;
-    }).length;
+  /* Nilai penentu per calon: observasi ke-2 bila ada, jika tidak observasi ke-1 */
+  function nilaiCalon(item) {
+    const adaNilai2 = item.nilai2 !== '' && item.nilai2 !== null && item.nilai2 !== undefined;
+    const mentah = adaNilai2 ? item.nilai2 : item.nilai1;
+    const n = Number(String(mentah).replace(',', '.'));
+    return mentah === '' || mentah === null || mentah === undefined || !Number.isFinite(n) ? null : n;
   }
+
+  function hitung(daftar) {
+    let atas = 0, bawah = 0;
+    daftar.forEach(function(item) {
+      const n = nilaiCalon(item);
+      if (n === null) return;
+      if (n >= kkm) atas++; else bawah++;
+    });
+    return { atas: atas, bawah: bawah };
+  }
+
+  const semua = hitung(data);
+  const diterima = data.filter(function(item) {
+    return String(item.hasilAkhir || '').trim().toUpperCase() === 'DITERIMA';
+  });
+  const dt = hitung(diterima);
 
   const isi = {
     statHasilTotal: data.length,
-    statHasilDiterima: hitung('DITERIMA'),
-    statHasilBelum: hitung('BELUM DITERIMA'),
-    statHasilTidak: hitung('TIDAK DITERIMA')
+    statHasilAtasKkm: semua.atas,
+    statHasilBawahKkm: semua.bawah
   };
 
   Object.keys(isi).forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.textContent = isi[id];
   });
+
+  const ringkas = document.getElementById('ringkasHasilKkm');
+  if (ringkas) {
+    const fmt = String(Math.round(kkm * 100) / 100).replace('.', ',');
+    ringkas.innerHTML =
+      'KKM saat ini: <b>' + escapeHtml(fmt) + '</b> (ubah di Pengaturan). ' +
+      'Nilai yang dibandingkan adalah nilai penentu tiap calon: observasi ke-2 bila mengulang, jika tidak observasi ke-1. ' +
+      'Dari <b>' + diterima.length + '</b> calon <span class="status-sudah">DITERIMA</span>: ' +
+      '<b style="color:#166534;">' + dt.atas + '</b> di atas KKM dan ' +
+      '<b style="color:#991b1b;">' + dt.bawah + '</b> di bawah KKM.';
+  }
 }
 
 
