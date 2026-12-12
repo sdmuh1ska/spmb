@@ -8,7 +8,7 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Portal SPMB SD Muh 1 SKA</title>
+  <title>Hasil Observasi Peserta Didik</title>
 
 <style>
 
@@ -1459,6 +1459,7 @@
 
 </style>
 <style id="cssSaudara">
+.peringkat-kecil{color:#7a2d6b;font-size:11px;font-weight:700;margin-left:2px;}
 .badge-saudara{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fff4cc;color:#8a5a00;border:1px solid #f1d27a;font-size:11px;font-weight:700;white-space:nowrap;}
 tr.baris-saudara td{background:#fffbea;}
 .dialog-saudara{margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid #ead2e3;background:#fff;}
@@ -7445,7 +7446,7 @@ function kembaliDetailCalon() {
       </div>
 
       <p style="margin:14px 0 0; color:#94a3b8; font-size:12px;">
-        Data dari sheet HASIL, diurutkan dari ID_CALON terkecil ke terbesar.
+        Data dari sheet HASIL, diurutkan dari ID_CALON terkecil ke terbesar. Tanda #angka = peringkat nilai pada observasi tersebut. Hasil bersifat sementara sampai semua calon selesai diobservasi.
       </p>
 
     </div>
@@ -7543,7 +7544,7 @@ function kembaliDetailCalon() {
 
       <div>
         <h2>⚙️ Pengaturan</h2>
-        <p>Jadwal observasi, pengumuman, dan nilai minimum</p>
+        <p>Jadwal observasi, pengumuman, dan peringkat penerimaan</p>
       </div>
 
       <button
@@ -9597,7 +9598,7 @@ function tampilkanFormPengaturan() {
           ${peta[nama].map(buatFieldPengaturan).join('')}
         </div>
 
-        ${nama === 'Rentang Nilai'
+        ${nama === 'Peringkat Penerimaan'
           ? '<div id="pratinjauRentangNilai" aria-live="polite" style="margin-top:20px;padding:16px;border-radius:12px;background:#f8fafc;border:1px solid #e5e7eb;font-size:14px;line-height:2;"></div>'
           : ''}
       </div>`;
@@ -9607,56 +9608,61 @@ function tampilkanFormPengaturan() {
 }
 
 
-/* Pratinjau rentang nilai: ikut berubah saat angka diketik */
+/* Pratinjau peringkat: ikut berubah saat angka diketik */
 function pasangPratinjauRentangNilai() {
   const kotak = document.getElementById('pratinjauRentangNilai');
-  const inDiterima = document.getElementById('pengaturan_NILAI_MINIMUM');
-  const inBelum = document.getElementById('pengaturan_NILAI_BELUM_DITERIMA_MIN');
+  const in1 = document.getElementById('pengaturan_PERINGKAT_DITERIMA_1');
+  const inU = document.getElementById('pengaturan_PERINGKAT_ULANG_1');
+  const in2 = document.getElementById('pengaturan_PERINGKAT_DITERIMA_2');
 
-  if (!kotak || !inDiterima || !inBelum) return;
+  if (!kotak || !in1 || !inU || !in2) return;
 
-  function angka(el) {
-    const teks = String(el.value || '').trim().replace(',', '.');
+  function bulat(el) {
+    const teks = String(el.value || '').trim();
     const n = Number(teks);
 
-    return teks !== '' && Number.isFinite(n) ? n : null;
-  }
-
-  function fmt(n) {
-    return String(Math.round(n * 100) / 100).replace('.', ',');
+    return teks !== '' && Number.isInteger(n) && n >= 1 ? n : null;
   }
 
   function perbarui() {
-    const d = angka(inDiterima);
-    const b = angka(inBelum);
+    const d1 = bulat(in1);
+    const u1 = bulat(inU);
+    const d2 = bulat(in2);
 
-    if (d === null || b === null) {
+    if (d1 === null || u1 === null || d2 === null) {
       kotak.style.color = '#64748b';
-      kotak.textContent = 'Isi kedua angka untuk melihat rentang nilai.';
+      kotak.textContent = 'Isi ketiga angka (bilangan bulat, minimal 1) untuk melihat pembagian peringkat.';
       return;
     }
 
-    if (b >= d) {
+    if (u1 < d1) {
       kotak.style.color = '#991b1b';
       kotak.textContent =
-        'Batas Bawah BELUM DITERIMA (' + fmt(b) + ') harus lebih kecil ' +
-        'dari Nilai Minimum DITERIMA (' + fmt(d) + ').';
+        'Peringkat terakhir mengulang observasi (' + u1 + ') tidak boleh lebih kecil ' +
+        'dari peringkat terakhir DITERIMA (' + d1 + ').';
       return;
     }
+
+    const ulang = u1 > d1
+      ? '<div><span class="status-belum">BELUM DITERIMA</span> &nbsp;peringkat ' + (d1 + 1) + ' sampai ' + u1 + ' &nbsp;(' + (u1 - d1) + ' calon, ikut observasi ke-2)</div>'
+      : '<div style="color:#64748b;">Tidak ada calon yang mengulang observasi.</div>';
 
     kotak.style.color = '#1f2937';
     kotak.innerHTML =
-      '<div style="font-weight:700;color:#4a1a40;">Rentang nilai observasi pertama</div>' +
-      '<div><span class="status-sudah">DITERIMA</span> &nbsp;nilai ' + fmt(d) + ' ke atas</div>' +
-      '<div><span class="status-belum">BELUM DITERIMA</span> &nbsp;nilai ' + fmt(b) + ' sampai ' + fmt(d - 0.01) + '</div>' +
-      '<div><span class="status-ditolak">TIDAK DITERIMA</span> &nbsp;nilai di bawah ' + fmt(b) + '</div>' +
-      '<div style="font-size:12px;color:#64748b;line-height:1.5;margin-top:6px;">' +
-      'Pada observasi kedua hanya ada DITERIMA (nilai ' + fmt(d) + ' ke atas) ' +
-      'atau TIDAK DITERIMA.</div>';
+      '<div style="font-weight:700;color:#4a1a40;">Observasi pertama (peringkat nilai tertinggi = 1)</div>' +
+      '<div><span class="status-sudah">DITERIMA</span> &nbsp;peringkat 1 sampai ' + d1 + '</div>' +
+      ulang +
+      '<div><span class="status-ditolak">TIDAK DITERIMA</span> &nbsp;peringkat ' + (u1 + 1) + ' ke bawah</div>' +
+      '<div style="font-weight:700;color:#4a1a40;margin-top:10px;">Observasi kedua (hanya di antara yang mengulang)</div>' +
+      '<div><span class="status-sudah">DITERIMA</span> &nbsp;peringkat 1 sampai ' + d2 + '</div>' +
+      '<div><span class="status-ditolak">TIDAK DITERIMA</span> &nbsp;peringkat ' + (d2 + 1) + ' ke bawah</div>' +
+      '<div style="font-size:12px;color:#64748b;line-height:1.5;margin-top:8px;">' +
+      'Bila nilai sama, calon yang diobservasi lebih awal mendapat peringkat lebih baik, sehingga jumlah DITERIMA persis sesuai angka di atas. Peringkat bergeser setiap ada observasi baru, ' +
+      'jadi hasil baru final setelah semua calon selesai diobservasi. ' +
+      'Mengubah angka ini menghitung ulang hasil seluruh calon.</div>';
   }
 
-  inDiterima.addEventListener('input', perbarui);
-  inBelum.addEventListener('input', perbarui);
+  [in1, inU, in2].forEach(function(el) { el.addEventListener('input', perbarui); });
 
   perbarui();
 }
@@ -10799,9 +10805,9 @@ function tampilkanHasilAdmin(daftar) {
       <tr${item.saudara ? ' class="baris-saudara"' : ''}>
         <td><strong>${escapeHtml(item.idCalon)}</strong></td>
         <td>${escapeHtml(item.nama)}${item.saudara ? ' <span class="badge-saudara" title="Memiliki saudara kandung yang bersekolah di sini">⭐ Saudara</span>' : ''}</td>
-        <td>${formatNilaiHasilAdmin(item.nilai1)}</td>
+        <td>${formatNilaiHasilAdmin(item.nilai1)}${item.peringkat1 ? ' <span class="peringkat-kecil">#' + item.peringkat1 + '</span>' : ''}</td>
         <td>${badgeHasilAdmin(item.hasil1)}</td>
-        <td>${formatNilaiHasilAdmin(item.nilai2)}</td>
+        <td>${formatNilaiHasilAdmin(item.nilai2)}${item.peringkat2 ? ' <span class="peringkat-kecil">#' + item.peringkat2 + '</span>' : ''}</td>
         <td>${badgeHasilAdmin(item.hasil2)}</td>
         <td>${badgeHasilAdmin(item.hasilAkhir)}</td>
         <td>${(String(item.hasil1 || '').trim() || Number(item.nilai1) > 0)
@@ -10912,10 +10918,31 @@ function bacaEditObservasi_() {
   return { nilai: nilai, total: total, lengkap: lengkap };
 }
 
-function hasilEditObservasi_(nilai, kesempatan, batas) {
-  if (nilai >= batas.diterima) return 'DITERIMA';
-  if (kesempatan === 1) return nilai >= batas.belumDiterima ? 'BELUM DITERIMA' : 'TIDAK DITERIMA';
-  return 'TIDAK DITERIMA';
+/* Peringkat nilai baru. Urutan: nilai tertinggi dulu; bila sama, yang observasinya
+   lebih awal lebih baik. Observasi ini tetap memakai waktu aslinya. */
+function peringkatEditObservasi_(nilai, obs, batas) {
+  const daftar = batas.daftar[obs.kesempatan] || [];
+  const n = Math.round(nilai * 1000);
+  let w = Infinity, r = Infinity;
+
+  daftar.forEach(function(e) { if (e.i === obs.idObs) { w = e.w; r = e.r; } });
+
+  let didepan = 0;
+  daftar.forEach(function(e) {
+    if (e.i === obs.idObs) return;
+    if (e.n > n || (e.n === n && (e.w < w || (e.w === w && e.r < r)))) didepan++;
+  });
+
+  return didepan + 1;
+}
+
+function hasilEditObservasi_(nilai, obs, batas) {
+  const r = peringkatEditObservasi_(nilai, obs, batas);
+  if (obs.kesempatan === 1) {
+    if (r <= batas.diterima1) return 'DITERIMA';
+    return r <= batas.ulang1 ? 'BELUM DITERIMA' : 'TIDAK DITERIMA';
+  }
+  return r <= batas.diterima2 ? 'DITERIMA' : 'TIDAK DITERIMA';
 }
 
 function hitungEditObservasi() {
@@ -10925,10 +10952,12 @@ function hitungEditObservasi() {
   if (!obs || !el) return;
   const b = bacaEditObservasi_();
   const nilaiBaru = b.total / 16 * 10;
-  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs.kesempatan, d.batas);
+  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs, d.batas);
+  const peringkatBaru = peringkatEditObservasi_(nilaiBaru, obs, d.batas);
   const lama = obs.nilai === null ? '-' : (Math.round(obs.nilai * 100) / 100);
   el.innerHTML = 'Sebelum: <b>' + lama + '</b> (' + escapeHtml(obs.hasil) + ') &nbsp;→&nbsp; Sesudah: <b>' +
-    (Math.round(nilaiBaru * 100) / 100) + '</b> (' + hasilBaru + ')';
+    (Math.round(nilaiBaru * 100) / 100) + '</b> (peringkat ' + peringkatBaru + ', ' + hasilBaru + ')' +
+    '<div style="font-size:12px;color:#64748b;margin-top:4px;">Peringkat calon lain ikut bergeser; seluruh hasil dihitung ulang saat disimpan.</div>';
 }
 
 function simpanEditObservasi() {
@@ -10941,7 +10970,7 @@ function simpanEditObservasi() {
   if (alasan.length < 5) { tampilkanKotakPesan('eoPesan', 'Alasan koreksi wajib diisi (minimal 5 karakter).', 'error'); return; }
 
   const nilaiBaru = b.total / 16 * 10;
-  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs.kesempatan, d.batas);
+  const hasilBaru = hasilEditObservasi_(nilaiBaru, obs, d.batas);
   if (!confirm('Simpan koreksi observasi ke-' + obs.kesempatan + ' untuk ' + d.nama + '?\n\nHasil menjadi ' +
       hasilBaru + ' (nilai ' + (Math.round(nilaiBaru * 100) / 100) + ').\nPerubahan ini dicatat di Riwayat Perubahan.')) return;
 
