@@ -403,6 +403,27 @@
 }
 
 
+/* Layar lebar: konten memakai 90% lebar layar */
+@media (min-width: 900px) {
+  .admin-container {
+    max-width: 90%;
+  }
+}
+
+/* Baris ringkasan dengan 3 kotak: lebar kotak dibagi rata */
+.statistik-grid.statistik-tiga {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 800px) {
+  .statistik-grid.statistik-tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}
+
+@media (max-width: 600px) {
+  .statistik-grid.statistik-tiga { grid-template-columns: 1fr; }
+}
+
+
 .admin-header {
   background: radial-gradient(ellipse 60% 90% at 100% 0%, rgba(222, 180, 214, 0.38) 0%, rgba(222, 180, 214, 0) 62%), linear-gradient(135deg, #4a1a40 0%, #35102e 48%, #230520 100%);
   background-color: #35102e;
@@ -7171,7 +7192,7 @@ function kembaliDetailCalon() {
 
     <!-- RINGKASAN HASIL -->
 
-    <div class="statistik-grid">
+    <div class="statistik-grid statistik-tiga">
 
       <div class="stat-card">
         <div class="stat-label">Total Observasi</div>
@@ -7332,7 +7353,7 @@ function kembaliDetailCalon() {
 
     <!-- RINGKASAN HASIL AKHIR -->
 
-    <div class="statistik-grid">
+    <div class="statistik-grid statistik-tiga">
 
       <div class="stat-card">
         <div class="stat-label">Total Observasi</div>
