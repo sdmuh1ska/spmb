@@ -6692,12 +6692,7 @@ function kembaliDetailCalon() {
       </div>
 
       <div style="margin-top:6px; font-size:13px; color:#64748b;">
-        Biaya Pendaftaran + Biaya Daftar Ulang
-      </div>
-
-      <div style="margin-top:12px; padding-top:12px; border-top:1px dashed #dcbcd2; font-size:14px; color:#4a1a40;">
-        Total bersih setelah dikurangi biaya dikembalikan:
-        <strong id="lapTotalBersih" style="font-size:20px;">Rp 0</strong>
+        Biaya Pendaftaran + Biaya Daftar Ulang − Biaya Dikembalikan
       </div>
 
     </div>
@@ -11266,7 +11261,7 @@ function muatDashboardKetua() {
         h.jumlahCheckInBiaya + ' siswa check in × ' + formatRupiah(h.biayaPerSiswa));
       isi('ketuaBiayaUlang', formatRupiah(h.biayaDaftarUlang),
         h.jumlahPembayar + ' siswa sudah membayar');
-      isi('ketuaTotal', formatRupiah(h.total), 'Pendaftaran + daftar ulang');
+      isi('ketuaTotal', formatRupiah(h.total), 'Setelah dikurangi dana dikembalikan');
     })
     .withFailureHandler(function(e) {
       selesai();
@@ -12543,9 +12538,6 @@ function muatLaporanKeuangan() {
         : 'Belum ada dana yang dikembalikan');
 
       set('lapTotal', formatRupiah(hasil.total));
-      set('lapTotalBersih', formatRupiah(
-        hasil.totalBersih !== undefined ? hasil.totalBersih : hasil.total - (hasil.nominalDikembalikan || 0)
-      ));
     })
     .withFailureHandler(function(error) {
       lk.memuat = false;
