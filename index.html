@@ -12125,6 +12125,13 @@ function tampilkanKartuTidakJadi(calon) {
 }
 
 
+/* Memberi titik ribuan pada isian nominal: 2500000 -> 2.500.000 */
+function formatInputNominal(el) {
+  const angka = String(el.value || '').replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+  el.value = angka.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+
 /* Isian alasan, keterangan, dan pengembalian dana (dipakai form tandai & ubah) */
 function formRincianTidakJadi_(p, calon, awal) {
   awal = awal || {};
@@ -12152,15 +12159,15 @@ function formRincianTidakJadi_(p, calon, awal) {
 
   if ((calon.terbayar || 0) > 0) {
     const nilai = awal.dikembalikan !== undefined && awal.dikembalikan !== null && awal.dikembalikan !== ''
-      ? String(awal.dikembalikan) : '';
+      ? String(Math.round(Number(awal.dikembalikan) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
     html +=
       '<div style="margin-top:6px;padding:14px;border-radius:10px;background:#f6ebf3;border:1px solid #ead2e3;">' +
         '<div style="font-weight:700;color:#4a1a40;">Pengembalian pembayaran</div>' +
         '<div style="font-size:13px;color:#475569;margin:4px 0 10px;">Total yang sudah dibayar calon: <b>' + formatRupiah(calon.terbayar) + '</b></div>' +
         '<label for="' + p + 'Kembali" style="font-size:13px;font-weight:600;">Nominal yang dikembalikan (Rp)</label>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">' +
-          '<input type="text" inputmode="numeric" id="' + p + 'Kembali" autocomplete="off" value="' + escapeHtml(nilai) + '" placeholder="Contoh: 2500000" ' +
-          'oninput="this.value=this.value.replace(/[^0-9]/g,\'\')" style="flex:1 1 180px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;">' +
+          '<input type="text" inputmode="numeric" id="' + p + 'Kembali" autocomplete="off" value="' + escapeHtml(nilai) + '" placeholder="Contoh: 2.500.000" ' +
+          'oninput="formatInputNominal(this)" style="flex:1 1 180px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;">' +
           '<button type="button" onclick="document.getElementById(\'' + p + 'Kembali\').value=\'0\'" ' +
           'style="padding:12px 16px;border:1px solid #d9b8d3;border-radius:10px;background:#fff;color:#4a1a40;font-weight:700;cursor:pointer;">Tidak ada yang dikembalikan</button>' +
         '</div>' +
@@ -12186,7 +12193,7 @@ function bacaRincianTidakJadi_(p, calon) {
   if ((calon.terbayar || 0) > 0) {
     const teks = kembali ? kembali.value.trim() : '';
     if (teks === '') return { galat: 'Isi nominal yang dikembalikan, atau tekan "Tidak ada yang dikembalikan".' };
-    dikembalikan = Number(teks);
+    dikembalikan = Number(teks.replace(/[^0-9]/g, ''));
     if (dikembalikan > calon.terbayar) {
       return { galat: 'Nominal dikembalikan (' + formatRupiah(dikembalikan) + ') melebihi total pembayaran (' + formatRupiah(calon.terbayar) + ').' };
     }
