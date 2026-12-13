@@ -1482,6 +1482,18 @@
 
 
 </style>
+<style id="cssLogoSpmb">
+/* Logo SPMB di kiri setiap header halaman */
+.admin-header > .logo-spmb{
+  height:48px;width:auto;max-width:150px;object-fit:contain;flex:0 0 auto;
+  background:#fff;border-radius:12px;padding:5px 8px;box-sizing:border-box;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);
+}
+.admin-header > .logo-spmb + *{flex:1 1 auto;min-width:0;}
+@media (max-width:600px){
+  .admin-header > .logo-spmb{height:38px;max-width:96px;padding:4px 6px;border-radius:10px;}
+}
+</style>
 <style id="cssSaudara">
 .peringkat-kecil{color:#7a2d6b;font-size:11px;font-weight:700;margin-left:2px;}
 .badge-saudara{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fff4cc;color:#8a5a00;border:1px solid #f1d27a;font-size:11px;font-weight:700;white-space:nowrap;}
@@ -13779,6 +13791,32 @@ function pulihkanSesiLogin() {
 }
 
 pulihkanSesiLogin();
+</script>
+<script>
+/* Logo SPMB ditambahkan otomatis ke setiap header halaman */
+(function() {
+  var URL_LOGO = 'https://drive.google.com/thumbnail?id=16uyi94Q6jh-LmN03EavjlL6a6zDw1-j1&sz=w400';
+
+  function pasang() {
+    document.querySelectorAll('.admin-header').forEach(function(h) {
+      if (h.querySelector(':scope > .logo-spmb')) return;
+      var img = document.createElement('img');
+      img.className = 'logo-spmb';
+      img.src = URL_LOGO;
+      img.alt = 'Logo SPMB SD Muhammadiyah 1 Ketelan Surakarta';
+      img.title = 'SPMB SD Muhammadiyah 1 Ketelan Surakarta';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = function() { img.remove(); };
+      h.insertBefore(img, h.firstChild);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', pasang);
+  } else {
+    pasang();
+  }
+})();
 </script>
 </body>
 </html>
