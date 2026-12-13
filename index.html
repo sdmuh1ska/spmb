@@ -1949,6 +1949,7 @@ tr.baris-saudara td{background:#fffbea;}
       getHasilObservasiCalon: ['getHasilObservasiCalon', ['idCalon']],
       getDataDashboardCalon:  ['getDataDashboardCalon', ['idCalon']],
       getDaftarCalonCheckIn:  ['getDaftarCheckIn', []],
+      getKesiapanPengumuman:  ['getKesiapanPengumuman', []],
       getDataCheckInAdmin:    ['getDataCheckInAdmin', []],
       getDataObservasiAdmin:  ['getDataObservasiAdmin', []],
       getPengaturanAdmin:     ['getPengaturanAdmin', []],
@@ -1982,6 +1983,7 @@ tr.baris-saudara td{background:#fffbea;}
       ubahRincianTidakJadi: 'ubahRincianTidakJadi',
       tambahGuruAdmin: 'tambahGuruAdmin',
       ubahGuruAdmin: 'ubahGuruAdmin',
+      resetPasswordGuru: 'resetPasswordGuru',
       hapusGuruAdmin: 'hapusGuruAdmin',
       simpanPengaturanGelombang: 'simpanPengaturanGelombang',
       simpanGelombangCalon: 'simpanGelombangCalon'
@@ -2714,6 +2716,8 @@ function muatStatistikAdmin() {
     muatPengingatGelombang('pengingatGelombangAdmin', false);
   }
 
+  muatKesiapanPengumuman();
+
   google.script.run
 
     .withSuccessHandler(function(data) {
@@ -3064,6 +3068,21 @@ function bukaHasilObservasi() {
       // =====================================================
       // 2. JIKA PENGUMUMAN BELUM DIBUKA
       // =====================================================
+
+      if (status.belumSelesai) {
+        area.innerHTML = `
+          <div style="text-align:center;padding:40px 20px;background:#ffffff;border-radius:16px;border:1px solid #e5e7eb;">
+            <div style="font-size:46px;margin-bottom:12px;">🔒</div>
+            <h3 style="margin:0 0 12px;color:#4a1a40;font-size:22px;">HASIL BELUM DIBUKA</h3>
+            <p style="margin:5px 0;color:#475569;font-size:15px;">
+              Proses observasi belum selesai. Hasil akan dapat dilihat setelah sekolah mengumumkannya.
+            </p>
+            <div style="margin-top:20px;">
+              <button type="button" onclick="kembaliDashboardCalon()" style="padding:11px 22px;border:none;border-radius:10px;background:linear-gradient(135deg, #4a1a40 0%, #35102e 52%, #230520 100%);color:#ffffff;font-size:14px;font-weight:600;cursor:pointer;">← Kembali ke Dashboard</button>
+            </div>
+          </div>`;
+        return;
+      }
 
       if (!status.dibuka) {
 
@@ -7155,6 +7174,7 @@ function kembaliDetailCalon() {
 
 
     <div id="pengingatGelombangAdmin" style="margin-bottom:20px;"></div>
+    <div id="kesiapanPengumumanAdmin" style="margin-bottom:20px;"></div>
 
     <!-- MENU ADMIN (dikelompokkan) -->
 
@@ -7476,6 +7496,16 @@ function kembaliDetailCalon() {
           style="padding:12px 18px; border:none; border-radius:10px; background:linear-gradient(135deg, #4a1a40 0%, #35102e 52%, #230520 100%); color:white; cursor:pointer; font-weight:bold; font-family:inherit;"
         >
           ↻ Muat Ulang
+        </button>
+
+        <button type="button" id="btnExcelHasil" onclick="unduhExcelHasil()"
+          style="padding:12px 18px; border:1px solid #86efac; border-radius:10px; background:#f0fdf4; color:#166534; cursor:pointer; font-weight:bold; font-family:inherit;">
+          📊 Unduh Excel
+        </button>
+
+        <button type="button" id="btnCetakHasil" onclick="bukaCetakHasil()"
+          style="padding:12px 18px; border:1px solid #d9b8d3; border-radius:10px; background:#f3e8f1; color:#4a1a40; cursor:pointer; font-weight:bold; font-family:inherit;">
+          🖨️ Cetak / PDF
         </button>
 
       </div>
@@ -9857,6 +9887,73 @@ function pasangPratinjauRentangNilai() {
 
 
 /* Menyimpan seluruh isian */
+/* =====================================================
+   KESIAPAN PENGUMUMAN (PERINGATAN CALON BELUM DIOBSERVASI)
+===================================================== */
+function ringkasNamaKesiapan_(daftar, batas) {
+  const tampil = daftar.slice(0, batas || 8).map(function(c) {
+    return escapeHtml(c.nama || c.idCalon);
+  }).join(', ');
+  return tampil + (daftar.length > (batas || 8) ? ', dan ' + (daftar.length - (batas || 8)) + ' lainnya' : '');
+}
+
+function tampilkanKesiapan_(k) {
+  const el = document.getElementById('kesiapanPengumumanAdmin');
+  if (!el) return;
+
+  const nBelum = k.belumObservasi.length;
+  const nUlang = k.menungguUlang.length;
+  const adaTunggakan = nBelum + nUlang > 0;
+
+  let warna, ikon, judul, isi = '';
+
+  if (adaTunggakan) {
+    warna = k.observasiSelesai
+      ? ['#fef2f2', '#fecaca', '#991b1b']
+      : ['#fffbeb', '#fde68a', '#92400e'];
+    ikon = '⚠️';
+    judul = k.observasiSelesai
+      ? 'Observasi dinyatakan SELESAI, tetapi masih ada calon yang belum diobservasi'
+      : 'Masih ada calon yang belum selesai diobservasi';
+    if (nBelum) {
+      isi += '<div><b>' + nBelum + '</b> calon sudah check-in tetapi <b>belum diobservasi</b>: ' +
+        ringkasNamaKesiapan_(k.belumObservasi) + '.</div>';
+    }
+    if (nUlang) {
+      isi += '<div style="margin-top:4px;"><b>' + nUlang + '</b> calon <b>menunggu observasi ke-2</b>: ' +
+        ringkasNamaKesiapan_(k.menungguUlang) + '.</div>';
+    }
+    isi += '<div style="margin-top:6px;font-size:13px;">Hasil calon baru bisa dibuka setelah Pengaturan → “Observasi Sudah Selesai” diubah menjadi YA.</div>';
+  } else if (k.observasiSelesai) {
+    warna = ['#f0fdf4', '#bbf7d0', '#166534'];
+    ikon = '✅';
+    judul = 'Observasi dinyatakan selesai';
+    isi = '<div>Semua calon yang check-in sudah diobservasi. Pengumuman mengikuti tanggal dan jam di Pengaturan.</div>';
+  } else {
+    warna = ['#f0fdf4', '#bbf7d0', '#166534'];
+    ikon = '✅';
+    judul = 'Semua calon yang check-in sudah diobservasi';
+    isi = '<div>Bila seluruh pelaksanaan observasi sudah selesai, ubah “Observasi Sudah Selesai” menjadi YA di Pengaturan agar hasil dapat diumumkan.</div>';
+  }
+
+  el.innerHTML =
+    '<div style="background:' + warna[0] + ';border:1px solid ' + warna[1] + ';color:' + warna[2] +
+    ';border-radius:12px;padding:14px 18px;line-height:1.6;font-size:14px;">' +
+    '<div style="font-weight:700;margin-bottom:4px;">' + ikon + ' ' + judul + '</div>' + isi + '</div>';
+}
+
+function muatKesiapanPengumuman() {
+  google.script.run
+    .withSuccessHandler(function(k) {
+      if (!k || !k.success) return;
+      window.kesiapanPengumuman = k;
+      tampilkanKesiapan_(k);
+    })
+    .withFailureHandler(function() {})
+    .getKesiapanPengumuman();
+}
+
+
 function simpanPengaturanForm(event) {
   event.preventDefault();
 
@@ -9873,6 +9970,7 @@ function simpanPengaturanForm(event) {
   const nilai = {};
   const kosong = [];
   let akanDibukaPengumuman = false;
+  let akanSelesai = false;
 
   window.dataPengaturan.forEach(function(item) {
     const el = document.getElementById('pengaturan_' + item.parameter);
@@ -9889,6 +9987,14 @@ function simpanPengaturanForm(event) {
     }
 
     nilai[item.parameter] = isi;
+
+    if (
+      item.parameter === 'OBSERVASI_SELESAI' &&
+      isi.toUpperCase() === 'YA' &&
+      String(item.nilai).toUpperCase() !== 'YA'
+    ) {
+      akanSelesai = true;
+    }
 
     if (
       item.parameter === 'PENGUMUMAN_AKTIF' &&
@@ -9917,6 +10023,50 @@ function simpanPengaturanForm(event) {
 
     if (!lanjut) return;
   }
+
+  if (akanSelesai) {
+    window.prosesSimpanPengaturan = true;
+    tampilkanPesanPengaturan('Memeriksa kesiapan observasi...', 'info');
+
+    google.script.run
+      .withSuccessHandler(function(k) {
+        window.prosesSimpanPengaturan = false;
+        tampilkanPesanPengaturan('', '');
+
+        let lanjut = true;
+        if (k && k.success && (k.belumObservasi.length || k.menungguUlang.length)) {
+          const nama = function(d) {
+            return d.slice(0, 10).map(function(c) { return '- ' + (c.nama || c.idCalon); }).join('\n') +
+              (d.length > 10 ? '\n- dan ' + (d.length - 10) + ' lainnya' : '');
+          };
+          lanjut = confirm(
+            'PERINGATAN: observasi belum benar-benar selesai.\n\n' +
+            (k.belumObservasi.length ? k.belumObservasi.length + ' calon sudah check-in tetapi BELUM diobservasi:\n' + nama(k.belumObservasi) + '\n\n' : '') +
+            (k.menungguUlang.length ? k.menungguUlang.length + ' calon MENUNGGU observasi ke-2:\n' + nama(k.menungguUlang) + '\n\n' : '') +
+            'Tetap nyatakan observasi selesai? Calon tersebut akan melihat hasil sementara.'
+          );
+        } else if (!k || !k.success) {
+          lanjut = confirm('Kesiapan observasi tidak dapat diperiksa. Tetap nyatakan observasi selesai?');
+        } else {
+          lanjut = confirm('Nyatakan observasi sudah selesai? Hasil dapat dibuka mengikuti tanggal dan jam pengumuman.');
+        }
+
+        if (lanjut) lanjutkanSimpanPengaturan_(nilai);
+      })
+      .withFailureHandler(function() {
+        window.prosesSimpanPengaturan = false;
+        tampilkanPesanPengaturan('Kesiapan observasi tidak dapat diperiksa. Coba lagi.', 'error');
+      })
+      .getKesiapanPengumuman();
+
+    return;
+  }
+
+  lanjutkanSimpanPengaturan_(nilai);
+}
+
+
+function lanjutkanSimpanPengaturan_(nilai) {
 
   const tombol = document.getElementById('btnSimpanPengaturan');
 
@@ -9959,6 +10109,7 @@ function simpanPengaturanForm(event) {
 
       muatPengaturan(true);
       muatInfoSekolah();
+      muatKesiapanPengumuman();
     })
     .withFailureHandler(function(error) {
       selesai();
@@ -10981,6 +11132,7 @@ function filterHasilAdmin() {
       String(item.nama || '').toLowerCase().includes(kata);
   });
 
+  window.hasilAdminTersaring = daftar;
   tampilkanHasilAdmin(daftar);
 }
 
@@ -11033,6 +11185,237 @@ function tampilkanHasilAdmin(daftar) {
           : '<span style="color:#94a3b8;">-</span>'}</td>
       </tr>`;
   }).join('');
+}
+
+/* =====================================================
+   EXPORT EXCEL & CETAK DAFTAR HASIL OBSERVASI
+===================================================== */
+const URUTAN_KATEGORI_HASIL = [
+  { kunci: 'DITERIMA', judul: 'DAFTAR CALON SISWA DITERIMA' },
+  { kunci: 'BELUM DITERIMA', judul: 'DAFTAR CALON SISWA MENGULANG OBSERVASI (BELUM DITERIMA)' },
+  { kunci: 'TIDAK DITERIMA', judul: 'DAFTAR CALON SISWA TIDAK DITERIMA' },
+  { kunci: 'DATA BELUM LENGKAP', judul: 'DAFTAR CALON SISWA DENGAN DATA BELUM LENGKAP' }
+];
+
+function angkaHasil_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/* Satu baris laporan; nilai penentu = observasi ke-2 bila ada, jika tidak ke-1 */
+function barisLaporanHasil_(item) {
+  const ke2 = !!(String(item.hasil2 || '').trim() || Number(item.nilai2) > 0);
+  const kat = String(item.hasilAkhir || '').trim().toUpperCase() || 'DATA BELUM LENGKAP';
+  return {
+    kat: kat,
+    id: String(item.idCalon || ''),
+    nama: String(item.nama || ''),
+    nilai1: angkaHasil_(item.nilai1),
+    hasil1: String(item.hasil1 || ''),
+    nilai2: angkaHasil_(item.nilai2),
+    hasil2: String(item.hasil2 || ''),
+    penentu: angkaHasil_(ke2 ? item.nilai2 : item.nilai1),
+    peringkat: angkaHasil_(ke2 ? item.peringkat2 : item.peringkat1),
+    saudara: !!item.saudara
+  };
+}
+
+function urutkanLaporanHasil_(baris) {
+  return baris.slice().sort(function(a, b) {
+    const ra = a.peringkat === null ? 1e9 : a.peringkat;
+    const rb = b.peringkat === null ? 1e9 : b.peringkat;
+    if (ra !== rb) return ra - rb;
+    const na = a.penentu === null ? -1 : a.penentu;
+    const nb = b.penentu === null ? -1 : b.penentu;
+    if (na !== nb) return nb - na;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+function teksNilaiHasil_(n) {
+  return n === null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+function stempelTanggalHasil_() {
+  const d = new Date();
+  const p2 = function(x) { return String(x).padStart(2, '0'); };
+  return {
+    berkas: d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()),
+    tampil: p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes())
+  };
+}
+
+function unduhBerkasHasil_(blob, nama) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nama;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+}
+
+function muatSheetJs_(selesai) {
+  if (window.XLSX) { selesai(true); return; }
+  const sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  sc.onload = function() { selesai(!!window.XLSX); };
+  sc.onerror = function() { selesai(false); };
+  document.head.appendChild(sc);
+}
+
+/* Mengunduh daftar yang sedang tampil (sesuai pencarian/filter) */
+function unduhExcelHasil() {
+  if (!adminCheckInValid()) return;
+
+  const sumber = Array.isArray(window.hasilAdminTersaring) ? window.hasilAdminTersaring : window.dataHasilAdmin;
+
+  if (!sumber || !sumber.length) { alert('Belum ada data hasil observasi untuk diunduh.'); return; }
+
+  const baris = sumber.map(barisLaporanHasil_);
+  const judul = ['No', 'ID Calon', 'Nama', 'Nilai 1', 'Hasil 1', 'Nilai 2', 'Hasil 2',
+    'Nilai Penentu', 'Peringkat', 'Hasil Akhir', 'Saudara di Sekolah'];
+
+  const isi = baris.map(function(b, i) {
+    return [i + 1, b.id, b.nama,
+      b.nilai1 === null ? '' : b.nilai1, b.hasil1,
+      b.nilai2 === null ? '' : b.nilai2, b.hasil2,
+      b.penentu === null ? '' : b.penentu,
+      b.peringkat === null ? '' : b.peringkat,
+      b.kat, b.saudara ? 'Ya' : 'Tidak'];
+  });
+
+  const tgl = stempelTanggalHasil_();
+  const tombol = document.getElementById('btnExcelHasil');
+  if (tombol) { tombol.disabled = true; tombol.textContent = '⏳ Menyiapkan...'; }
+  const pulih = function() { if (tombol) { tombol.disabled = false; tombol.textContent = '📊 Unduh Excel'; } };
+
+  muatSheetJs_(function(ada) {
+    pulih();
+
+    if (ada) {
+      const ws = window.XLSX.utils.aoa_to_sheet([judul].concat(isi));
+      ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 34 }, { wch: 9 }, { wch: 16 }, { wch: 9 },
+        { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 18 }];
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, 'Hasil Observasi');
+      window.XLSX.writeFile(wb, 'Hasil_Observasi_SPMB_' + tgl.berkas + '.xlsx');
+      return;
+    }
+
+    // Cadangan bila pustaka Excel tidak dapat dimuat: CSV (dapat dibuka di Excel)
+    const esc = function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+    const csv = '﻿' + [judul].concat(isi).map(function(r) { return r.map(esc).join(';'); }).join('\r\n');
+    unduhBerkasHasil_(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'Hasil_Observasi_SPMB_' + tgl.berkas + '.csv');
+  });
+}
+
+function bukaCetakHasil() {
+  if (!adminCheckInValid()) return;
+  if (!window.dataHasilAdmin || !window.dataHasilAdmin.length) { alert('Belum ada data hasil observasi untuk dicetak.'); return; }
+
+  tutupCetakHasil();
+
+  const jumlah = {};
+  window.dataHasilAdmin.forEach(function(it) {
+    const k = barisLaporanHasil_(it).kat;
+    jumlah[k] = (jumlah[k] || 0) + 1;
+  });
+
+  const opsi = URUTAN_KATEGORI_HASIL.filter(function(k) { return jumlah[k.kunci]; }).map(function(k) {
+    return '<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:8px;cursor:pointer;">' +
+      '<input type="radio" name="kategoriCetak" value="' + k.kunci + '"> <span><b>' + escapeHtml(k.kunci) + '</b> · ' + jumlah[k.kunci] + ' calon</span></label>';
+  }).join('');
+
+  const ov = document.createElement('div');
+  ov.id = 'cetakHasilOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(30,10,28,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:14px;width:100%;max-width:440px;padding:20px;max-height:90vh;overflow:auto;">' +
+      '<h3 style="margin:0 0 4px;color:#4a1a40;">🖨️ Cetak Daftar Hasil</h3>' +
+      '<p style="margin:0 0 12px;color:#64748b;font-size:13px;">Pilih daftar yang akan dicetak. Di jendela cetak pilih “Simpan sebagai PDF” bila ingin berkas PDF. Urutan dari nilai tertinggi (peringkat 1).</p>' +
+      '<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #d9b8d3;background:#faf5f9;border-radius:10px;margin-bottom:8px;cursor:pointer;">' +
+        '<input type="radio" name="kategoriCetak" value="SEMUA" checked> <span><b>Semua kategori</b> · tiap kategori di halaman baru</span></label>' +
+      opsi +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
+        '<button type="button" onclick="tutupCetakHasil()" style="padding:11px 18px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Batal</button>' +
+        '<button type="button" id="cetakHasilMulai" onclick="mulaiCetakHasil()" style="padding:11px 18px;border-radius:10px;border:none;background:#7a2d6b;color:#fff;font-weight:700;cursor:pointer;">Cetak</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+}
+
+function tutupCetakHasil() {
+  const ov = document.getElementById('cetakHasilOverlay');
+  if (ov) ov.remove();
+}
+
+function htmlCetakHasil_(pilihan) {
+  const semua = window.dataHasilAdmin.map(barisLaporanHasil_);
+  const tgl = stempelTanggalHasil_();
+  const info = infoSekolah();
+  const kategori = URUTAN_KATEGORI_HASIL.filter(function(k) {
+    return (pilihan === 'SEMUA' || pilihan === k.kunci) && semua.some(function(b) { return b.kat === k.kunci; });
+  });
+
+  const bagian = kategori.map(function(k, idx) {
+    const baris = urutkanLaporanHasil_(semua.filter(function(b) { return b.kat === k.kunci; }));
+    const badan = baris.map(function(b, i) {
+      return '<tr>' +
+        '<td class="c">' + (i + 1) + '</td>' +
+        '<td>' + escapeHtml(b.id) + '</td>' +
+        '<td>' + escapeHtml(b.nama) + (b.saudara ? ' <span class="s">★ saudara</span>' : '') + '</td>' +
+        '<td class="c">' + escapeHtml(teksNilaiHasil_(b.nilai1)) + '</td>' +
+        '<td class="c">' + escapeHtml(teksNilaiHasil_(b.nilai2)) + '</td>' +
+        '<td class="c"><b>' + escapeHtml(teksNilaiHasil_(b.penentu)) + '</b></td>' +
+        '<td class="c">' + (b.peringkat === null ? '' : b.peringkat) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    return '<section' + (idx > 0 ? ' class="halaman"' : '') + '>' +
+      '<div class="kop">SPMB ' + escapeHtml(info.tahunPelajaran || '') + '</div>' +
+      '<h1>' + escapeHtml(k.judul) + '</h1>' +
+      '<div class="sub">Jumlah: ' + baris.length + ' calon · Dicetak: ' + tgl.tampil + '</div>' +
+      '<table><thead><tr><th>No</th><th>ID Calon</th><th>Nama</th><th>Nilai 1</th><th>Nilai 2</th><th>Nilai Penentu</th><th>Peringkat</th></tr></thead>' +
+      '<tbody>' + badan + '</tbody></table>' +
+    '</section>';
+  }).join('');
+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hasil Observasi SPMB</title><style>' +
+    '@page{size:A4;margin:14mm}' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12px;margin:0}' +
+    '.kop{font-size:12px;color:#555;letter-spacing:.5px}' +
+    'h1{font-size:16px;margin:4px 0 2px}' +
+    '.sub{color:#555;margin-bottom:10px}' +
+    'table{width:100%;border-collapse:collapse}' +
+    'th,td{border:1px solid #444;padding:5px 7px;text-align:left}' +
+    'th{background:#eee}' +
+    'thead{display:table-header-group}tr{page-break-inside:avoid}' +
+    '.c{text-align:center}.s{font-size:10px;color:#7a2d6b}' +
+    '.halaman{page-break-before:always}' +
+    '</style></head><body>' + bagian + '</body></html>';
+}
+
+function mulaiCetakHasil() {
+  const dipilih = document.querySelector('input[name="kategoriCetak"]:checked');
+  const pilihan = dipilih ? dipilih.value : 'SEMUA';
+  const html = htmlCetakHasil_(pilihan);
+  tutupCetakHasil();
+
+  const lama = document.getElementById('bingkaiCetakHasil');
+  if (lama) lama.remove();
+
+  const bingkai = document.createElement('iframe');
+  bingkai.id = 'bingkaiCetakHasil';
+  bingkai.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(bingkai);
+
+  const dok = bingkai.contentWindow.document;
+  dok.open(); dok.write(html); dok.close();
+
+  setTimeout(function() {
+    try { bingkai.contentWindow.focus(); bingkai.contentWindow.print(); }
+    catch (e) { alert('Gagal membuka jendela cetak. Coba lagi.'); }
+  }, 300);
 }
 
 /* =====================================================
@@ -12687,9 +13070,12 @@ function tampilkanTabelGuru() {
     const saya = g.idGuru === kg.idSaya;
     const id = escapeHtml(g.idGuru);
 
+    const tombolReset = '<button type="button" onclick="bukaResetPassword(\'' + id + '\')" ' +
+        'style="padding:7px 12px;margin-right:6px;border:1px solid #fcd34d;border-radius:8px;background:#fef3c7;color:#78350f;cursor:pointer;font-weight:bold;">🔑 Reset</button>';
+
     const aksi = saya
-      ? '<span style="font-size:12px;color:#64748b;">Akun Anda</span>'
-      : '<button type="button" onclick="bukaEditGuru(\'' + id + '\')" ' +
+      ? tombolReset + '<span style="font-size:12px;color:#64748b;">Akun Anda</span>'
+      : tombolReset + '<button type="button" onclick="bukaEditGuru(\'' + id + '\')" ' +
         'style="padding:7px 12px;margin-right:6px;border:1px solid #d9b8d3;border-radius:8px;background:#f3e8f1;color:#4a1a40;cursor:pointer;font-weight:bold;">Edit</button>' +
         '<button type="button" onclick="hapusGuru(\'' + id + '\')" ' +
         'style="padding:7px 12px;border:none;border-radius:8px;background:#b91c1c;color:#fff;cursor:pointer;font-weight:bold;">Hapus</button>';
@@ -12796,6 +13182,92 @@ function bukaEditGuru(idGuru) {
       '</div>' +
     '</div>';
   document.body.appendChild(ov);
+}
+
+
+function bukaResetPassword(idGuru) {
+  const g = window.kelolaGuru.data.find(function(x) { return x.idGuru === idGuru; });
+  if (!g) return;
+
+  tutupEditGuru();
+
+  const saya = g.idGuru === window.kelolaGuru.idSaya;
+  const gaya = 'width:100%;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;background:#fff;box-sizing:border-box;';
+
+  const ov = document.createElement('div');
+  ov.id = 'editGuruOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(30,10,28,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:14px;width:100%;max-width:440px;padding:20px;">' +
+      '<h3 style="margin:0 0 2px;color:#4a1a40;">🔑 Reset Password</h3>' +
+      '<div style="color:#64748b;font-size:13px;margin-bottom:14px;">' + escapeHtml(g.nama) + ' · ' + escapeHtml(g.username) + '</div>' +
+      '<div class="form-group"><label for="resetPassBaru">Password baru (minimal 6 karakter)</label>' +
+        '<div style="display:flex;gap:6px;">' +
+        '<input type="password" id="resetPassBaru" autocomplete="new-password" style="' + gaya + '">' +
+        '<button type="button" id="resetPassLihat" aria-label="Tampilkan password" style="padding:0 12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;cursor:pointer;">👁️</button>' +
+        '</div></div>' +
+      '<p style="font-size:13px;color:#64748b;margin:8px 0;">Setelah direset, ' + (saya ? 'Anda' : 'guru tersebut') + ' harus login ulang dengan password baru.' + (saya ? '' : ' Sampaikan password baru langsung kepada yang bersangkutan.') + '</p>' +
+      '<div id="editGuruPesan" style="display:none;padding:10px;border-radius:8px;font-size:14px;"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
+        '<button type="button" onclick="tutupEditGuru()" style="padding:11px 18px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Batal</button>' +
+        '<button type="button" id="resetPassSimpan" onclick="simpanResetPassword(\'' + escapeHtml(idGuru) + '\')" style="padding:11px 18px;border-radius:10px;border:none;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">Reset Password</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  document.getElementById('resetPassLihat').onclick = function() {
+    const i = document.getElementById('resetPassBaru');
+    i.type = i.type === 'password' ? 'text' : 'password';
+  };
+  document.getElementById('resetPassBaru').focus();
+}
+
+
+function simpanResetPassword(idGuru) {
+  const input = document.getElementById('resetPassBaru');
+  const baru = input.value;
+  const tombol = document.getElementById('resetPassSimpan');
+
+  if (baru.length < 6) {
+    tampilkanKotakPesan('editGuruPesan', 'Password baru minimal 6 karakter.', 'error');
+    return;
+  }
+  if (baru !== baru.trim()) {
+    tampilkanKotakPesan('editGuruPesan', 'Password tidak boleh diawali atau diakhiri spasi.', 'error');
+    return;
+  }
+
+  const saya = idGuru === window.kelolaGuru.idSaya;
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      tombol.disabled = false;
+      tombol.textContent = 'Reset Password';
+
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('editGuruPesan', (hasil && hasil.message) || 'Gagal mereset password.', 'error');
+        return;
+      }
+
+      tutupEditGuru();
+
+      if (saya) {
+        alert('Password Anda berhasil diubah. Silakan login kembali.');
+        hapusSesiLogin();
+        window.location.reload();
+        return;
+      }
+
+      muatDaftarGuru('✅ ' + (hasil.message || 'Password direset.'));
+    })
+    .withFailureHandler(function(error) {
+      tombol.disabled = false;
+      tombol.textContent = 'Reset Password';
+      tampilkanKotakPesan('editGuruPesan', (error && error.message) || 'Gagal mereset password.', 'error');
+    })
+    .resetPasswordGuru({ idPetugas: window.userLogin.id, idGuru: idGuru, passwordBaru: baru });
 }
 
 
