@@ -1978,6 +1978,7 @@ tr.baris-saudara td{background:#fffbea;}
       simpanPotongan:      'simpanPotongan',
       tandaiTidakJadiDaftar: 'tandaiTidakJadiDaftar',
       batalkanTidakJadiDaftar: 'batalkanTidakJadiDaftar',
+      ubahRincianTidakJadi: 'ubahRincianTidakJadi',
       simpanPengaturanGelombang: 'simpanPengaturanGelombang',
       simpanGelombangCalon: 'simpanGelombangCalon'
     };
@@ -7815,12 +7816,13 @@ function kembaliDetailCalon() {
               <th style="padding:11px;">Asal TK</th>
               <th style="padding:11px;">Keterangan</th>
               <th style="padding:11px; text-align:right;">Biaya yang Sudah Dibayar</th>
+              <th style="padding:11px; text-align:right;">Dikembalikan</th>
               <th style="padding:11px;">Tanggal</th>
               <th style="padding:11px;">Aksi</th>
             </tr>
           </thead>
           <tbody id="bodyTidakJadi">
-            <tr><td colspan="7" style="padding:16px;color:#64748b;">Memuat data...</td></tr>
+            <tr><td colspan="8" style="padding:16px;color:#64748b;">Memuat data...</td></tr>
           </tbody>
         </table>
       </div>
@@ -11238,7 +11240,8 @@ function muatDashboardKetua() {
       isi('ketuaBelumBayar', h.belumBayar, dariUlang(h.belumBayar));
       isi('ketuaTidakJadi', h.tidakJadiDaftar,
         h.jumlahKeluarBayar
-          ? h.jumlahKeluarBayar + ' pernah membayar, total ' + formatRupiah(h.nominalTidakJadi)
+          ? h.jumlahKeluarBayar + ' pernah membayar, total ' + formatRupiah(h.nominalTidakJadi) +
+            ', dikembalikan ' + formatRupiah(h.nominalDikembalikan || 0)
           : '');
       isi('ketuaBiayaDaftar', formatRupiah(h.biayaPendaftaran),
         h.jumlahCheckInBiaya + ' siswa check in × ' + formatRupiah(h.biayaPerSiswa));
@@ -11863,6 +11866,7 @@ function muatDaftarTidakJadi(pesanSesudah) {
       t.data = hasil.data || [];
       t.siap = true;
 
+      t.alasan = Array.isArray(hasil.alasan) ? hasil.alasan : t.alasan;
       tampilkanTabelTidakJadi();
 
       if (input) input.placeholder = 'Ketik nomor urut atau nama...';
@@ -12092,11 +12096,7 @@ function tampilkanKartuTidakJadi(calon) {
       baris('Asal TK', escapeHtml(calon.asalTk || '-')) +
       baris('Data yang sudah ada', escapeHtml(catatan)) +
     '</div>' +
-    '<div class="form-group" style="margin-top:16px;">' +
-      '<label for="ketTidakJadi">Keterangan (opsional)</label>' +
-      '<input type="text" id="ketTidakJadi" maxlength="200" autocomplete="off" ' +
-      'placeholder="Contoh: pindah sekolah / mengundurkan diri">' +
-    '</div>' +
+    formRincianTidakJadi_('tj', calon) +
     '<div style="margin-top:4px;padding:12px;border-radius:9px;background:#fffbeb;color:#92400e;font-size:14px;line-height:1.5;">' +
       'Calon akan dipindahkan ke daftar Tidak Jadi Daftar dan tidak lagi tampil di daftar daftar ulang. ' +
       'Seluruh data yang pernah ada tidak dihapus.' +
@@ -12108,6 +12108,154 @@ function tampilkanKartuTidakJadi(calon) {
       '<button type="button" onclick="batalTidakJadi()" ' +
       'style="padding:13px 20px;border:none;border-radius:10px;background:#e5e7eb;color:#1f2937;font-weight:bold;font-size:15px;cursor:pointer;">Batal</button>' +
     '</div>';
+}
+
+
+/* Isian alasan, keterangan, dan pengembalian dana (dipakai form tandai & ubah) */
+function formRincianTidakJadi_(p, calon, awal) {
+  awal = awal || {};
+  const alasan = (window.tidakJadi.alasan && window.tidakJadi.alasan.length)
+    ? window.tidakJadi.alasan
+    : ['MENGUNDURKAN DIRI', 'PINDAH SEKOLAH', 'LAIN-LAIN'];
+
+  const label = function(a) { return a.charAt(0) + a.slice(1).toLowerCase(); };
+
+  const pilihan = '<option value="">— Pilih alasan —</option>' + alasan.map(function(a) {
+    return '<option value="' + escapeHtml(a) + '"' + (awal.alasan === a ? ' selected' : '') + '>' +
+      escapeHtml(a === 'LAIN-LAIN' ? 'Lain-lain' : a === 'PINDAH SEKOLAH' ? 'Pindah sekolah' : 'Mengundurkan diri') + '</option>';
+  }).join('');
+
+  let html =
+    '<div class="form-group" style="margin-top:16px;">' +
+      '<label for="' + p + 'Alasan">Alasan tidak jadi daftar <span style="color:#b91c1c;">*</span></label>' +
+      '<select id="' + p + 'Alasan" style="width:100%;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;background:#fff;">' + pilihan + '</select>' +
+    '</div>' +
+    '<div class="form-group">' +
+      '<label for="' + p + 'Ket">Keterangan tambahan <span style="color:#64748b;font-weight:400;">(wajib bila Lain-lain)</span></label>' +
+      '<input type="text" id="' + p + 'Ket" maxlength="200" autocomplete="off" value="' + escapeHtml(awal.keterangan || '') + '" ' +
+      'placeholder="Contoh: pindah ke luar kota karena tugas orang tua">' +
+    '</div>';
+
+  if ((calon.terbayar || 0) > 0) {
+    const nilai = awal.dikembalikan !== undefined && awal.dikembalikan !== null && awal.dikembalikan !== ''
+      ? String(awal.dikembalikan) : '';
+    html +=
+      '<div style="margin-top:6px;padding:14px;border-radius:10px;background:#f6ebf3;border:1px solid #ead2e3;">' +
+        '<div style="font-weight:700;color:#4a1a40;">Pengembalian pembayaran</div>' +
+        '<div style="font-size:13px;color:#475569;margin:4px 0 10px;">Total yang sudah dibayar calon: <b>' + formatRupiah(calon.terbayar) + '</b></div>' +
+        '<label for="' + p + 'Kembali" style="font-size:13px;font-weight:600;">Nominal yang dikembalikan (Rp)</label>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">' +
+          '<input type="text" inputmode="numeric" id="' + p + 'Kembali" autocomplete="off" value="' + escapeHtml(nilai) + '" placeholder="Contoh: 2500000" ' +
+          'oninput="this.value=this.value.replace(/[^0-9]/g,\'\')" style="flex:1 1 180px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;">' +
+          '<button type="button" onclick="document.getElementById(\'' + p + 'Kembali\').value=\'0\'" ' +
+          'style="padding:12px 16px;border:1px solid #d9b8d3;border-radius:10px;background:#fff;color:#4a1a40;font-weight:700;cursor:pointer;">Tidak ada yang dikembalikan</button>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#64748b;margin-top:6px;">Wajib diisi. Isi 0 atau tekan tombol bila tidak ada yang dikembalikan.</div>' +
+      '</div>';
+  }
+
+  return html;
+}
+
+
+/* Membaca dan memeriksa isian rincian. Mengembalikan {galat} atau {alasan, keterangan, dikembalikan} */
+function bacaRincianTidakJadi_(p, calon) {
+  const alasan = (document.getElementById(p + 'Alasan') || {}).value || '';
+  const keterangan = ((document.getElementById(p + 'Ket') || {}).value || '').trim();
+  const kembali = document.getElementById(p + 'Kembali');
+
+  if (!alasan) return { galat: 'Pilih alasan tidak jadi daftar terlebih dahulu.' };
+  if (alasan === 'LAIN-LAIN' && keterangan.length < 3) return { galat: 'Untuk alasan Lain-lain, keterangan wajib diisi.' };
+
+  let dikembalikan = 0;
+
+  if ((calon.terbayar || 0) > 0) {
+    const teks = kembali ? kembali.value.trim() : '';
+    if (teks === '') return { galat: 'Isi nominal yang dikembalikan, atau tekan "Tidak ada yang dikembalikan".' };
+    dikembalikan = Number(teks);
+    if (dikembalikan > calon.terbayar) {
+      return { galat: 'Nominal dikembalikan (' + formatRupiah(dikembalikan) + ') melebihi total pembayaran (' + formatRupiah(calon.terbayar) + ').' };
+    }
+  }
+
+  return { alasan: alasan, keterangan: keterangan, dikembalikan: dikembalikan };
+}
+
+
+function namaAlasanTidakJadi_(a) {
+  return a === 'MENGUNDURKAN DIRI' ? 'Mengundurkan diri'
+    : a === 'PINDAH SEKOLAH' ? 'Pindah sekolah'
+    : a === 'LAIN-LAIN' ? 'Lain-lain' : '';
+}
+
+
+/* Ubah rincian calon yang sudah tercatat tidak jadi daftar */
+function bukaUbahTidakJadi(idCalon) {
+  const calon = window.tidakJadi.data.find(function(c) { return c.idCalon === idCalon; });
+  if (!calon) return;
+
+  tutupUbahTidakJadi();
+
+  const ov = document.createElement('div');
+  ov.id = 'ubahTjOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(30,10,28,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:94vh;overflow:auto;padding:20px;">' +
+      '<h3 style="margin:0 0 2px;color:#4a1a40;">Ubah Rincian</h3>' +
+      '<div style="color:#64748b;font-size:13px;">' + escapeHtml(calon.nama) + '</div>' +
+      formRincianTidakJadi_('ubahTj', calon, { alasan: calon.alasan, keterangan: calon.keterangan, dikembalikan: calon.terbayar > 0 ? calon.dikembalikan : '' }) +
+      '<div id="ubahTjPesan" style="display:none;padding:10px;border-radius:8px;margin-top:12px;font-size:14px;"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">' +
+        '<button type="button" onclick="tutupUbahTidakJadi()" style="padding:11px 18px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Batal</button>' +
+        '<button type="button" id="ubahTjSimpan" onclick="simpanUbahTidakJadi(\'' + escapeHtml(idCalon) + '\')" style="padding:11px 18px;border-radius:10px;border:none;background:#7a2d6b;color:#fff;font-weight:700;cursor:pointer;">Simpan</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+}
+
+
+function tutupUbahTidakJadi() {
+  const ov = document.getElementById('ubahTjOverlay');
+  if (ov) ov.remove();
+}
+
+
+function simpanUbahTidakJadi(idCalon) {
+  const calon = window.tidakJadi.data.find(function(c) { return c.idCalon === idCalon; });
+  if (!calon) return;
+
+  const r = bacaRincianTidakJadi_('ubahTj', calon);
+  if (r.galat) { tampilkanKotakPesan('ubahTjPesan', r.galat, 'error'); return; }
+
+  const tombol = document.getElementById('ubahTjSimpan');
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan';
+
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('ubahTjPesan', (hasil && hasil.message) || 'Gagal menyimpan.', 'error');
+        return;
+      }
+
+      tutupUbahTidakJadi();
+      muatDaftarTidakJadi('✅ ' + (hasil.message || 'Tersimpan.'));
+    })
+    .withFailureHandler(function(err) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan';
+      tampilkanKotakPesan('ubahTjPesan', (err && err.message) || 'Gagal menyimpan.', 'error');
+    })
+    .ubahRincianTidakJadi({
+      idPetugas: window.userLogin.id,
+      idCalon: idCalon,
+      alasan: r.alasan,
+      keterangan: r.keterangan,
+      dikembalikan: r.dikembalikan
+    });
 }
 
 
@@ -12132,7 +12280,7 @@ function tampilkanTabelTidakJadi() {
 
   if (!daftar.length) {
     tbody.innerHTML =
-      '<tr><td colspan="7" style="padding:16px;color:#64748b;">Belum ada siswa yang tidak jadi daftar.</td></tr>';
+      '<tr><td colspan="8" style="padding:16px;color:#64748b;">Belum ada siswa yang tidak jadi daftar.</td></tr>';
     return;
   }
 
@@ -12143,12 +12291,24 @@ function tampilkanTabelTidakJadi() {
       '<td style="' + sel + '">' + escapeHtml(c.no) + '</td>' +
       '<td style="' + sel + '"><strong>' + escapeHtml(c.nama) + '</strong></td>' +
       '<td style="' + sel + '">' + escapeHtml(c.asalTk) + '</td>' +
-      '<td style="' + sel + '">' + escapeHtml(keteranganOtomatisTidakJadi(c)) +
-        (c.keterangan ? '<div style="font-size:12px;color:#64748b;margin-top:2px;">' + escapeHtml(c.keterangan) + '</div>' : '') +
+      '<td style="' + sel + '">' +
+        (c.alasan
+          ? '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3e8f1;color:#4a1a40;font-size:12px;font-weight:700;">' + escapeHtml(namaAlasanTidakJadi_(c.alasan)) + '</span>'
+          : '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700;">Alasan belum diisi</span>') +
+        (c.keterangan ? '<div style="font-size:13px;color:#334155;margin-top:4px;">' + escapeHtml(c.keterangan) + '</div>' : '') +
+        '<div style="font-size:12px;color:#64748b;margin-top:2px;">' + escapeHtml(keteranganOtomatisTidakJadi(c)) + '</div>' +
       '</td>' +
       '<td style="' + sel + '" class="angka-kanan"><strong>' + formatRupiah(c.terbayar) + '</strong></td>' +
+      '<td style="' + sel + '" class="angka-kanan">' +
+        (c.terbayar > 0
+          ? '<strong>' + formatRupiah(c.dikembalikan) + '</strong>' +
+            '<div style="font-size:11px;color:#64748b;">tertahan ' + formatRupiah(c.tertahan) + '</div>'
+          : '<span style="color:#94a3b8;">-</span>') +
+      '</td>' +
       '<td style="' + sel + '">' + escapeHtml(c.waktu || '-') + '</td>' +
       '<td style="' + sel + '">' +
+        '<button type="button" onclick="bukaUbahTidakJadi(\'' + escapeHtml(c.idCalon) + '\')" ' +
+        'style="padding:7px 12px;margin-right:6px;border:1px solid #d9b8d3;border-radius:8px;background:#f3e8f1;color:#4a1a40;cursor:pointer;font-weight:bold;">Ubah</button>' +
         '<button type="button" onclick="kembalikanTidakJadi(\'' + escapeHtml(c.idCalon) + '\')" ' +
         'style="padding:7px 12px;border:none;border-radius:8px;background:linear-gradient(135deg, #4a1a40 0%, #35102e 52%, #230520 100%);color:white;cursor:pointer;font-weight:bold;">' +
         'Kembalikan</button>' +
@@ -12224,13 +12384,20 @@ function tandaiTidakJadi() {
     return;
   }
 
-  const ket = document.getElementById('ketTidakJadi');
+  const r = bacaRincianTidakJadi_('tj', calon);
+
+  if (r.galat) {
+    tampilkanKotakPesan('pesanTidakJadi', r.galat, 'error');
+    return;
+  }
 
   if (!confirm(
     'Pindahkan calon berikut ke daftar Tidak Jadi Daftar?\n\n' +
     'Nama: ' + calon.nama + '\n' +
-    'Nomor: ' + (calon.no || '-') + '\n\n' +
-    'Data yang pernah ada tidak dihapus.'
+    'Nomor: ' + (calon.no || '-') + '\n' +
+    'Alasan: ' + namaAlasanTidakJadi_(r.alasan) + '\n' +
+    (calon.terbayar > 0 ? 'Dikembalikan: ' + formatRupiah(r.dikembalikan) + ' dari ' + formatRupiah(calon.terbayar) + '\n' : '') +
+    '\nData yang pernah ada tidak dihapus.'
   )) return;
 
   kirimStatusTidakJadi(
@@ -12238,7 +12405,9 @@ function tandaiTidakJadi() {
     {
       idPetugas: window.userLogin.id,
       idCalon: calon.idCalon,
-      keterangan: ket ? ket.value.trim() : ''
+      alasan: r.alasan,
+      keterangan: r.keterangan,
+      dikembalikan: r.dikembalikan
     },
     'btnTandaiTidakJadi',
     '🚫 Tandai Tidak Jadi Daftar',
@@ -12345,7 +12514,8 @@ function muatLaporanKeuangan() {
       let desk = hasil.jumlahPembayar + ' siswa sudah melakukan daftar ulang';
       if (hasil.jumlahKeluarBayar > 0) {
         desk += ' (termasuk ' + formatRupiah(hasil.nominalKeluarBayar) + ' dari ' +
-          hasil.jumlahKeluarBayar + ' siswa tidak jadi daftar)';
+          hasil.jumlahKeluarBayar + ' siswa tidak jadi daftar, dikembalikan ' +
+          formatRupiah(hasil.nominalDikembalikan || 0) + ')';
       }
       set('lapDeskDaftarUlang', desk);
 
