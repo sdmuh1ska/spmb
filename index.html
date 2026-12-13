@@ -1959,6 +1959,7 @@ tr.baris-saudara td{background:#fffbea;}
       getDataGelombangCalon: ['getDataGelombangCalon', ['idPetugas']],
       getDataPembayaran:      ['getDataPembayaran', ['idPetugas']],
       getDaftarTidakJadiDaftar: ['getDaftarTidakJadiDaftar', ['idPetugas']],
+      getDaftarGuruAdmin: ['getDaftarGuruAdmin', ['idPetugas']],
       getDataSiswaKeluar: ['getDataSiswaKeluar', ['idPetugas']],
       getLaporanKeuangan: ['getLaporanKeuangan', ['idPetugas']],
       getAsetCetak:           ['getAsetCetak',
@@ -1979,6 +1980,9 @@ tr.baris-saudara td{background:#fffbea;}
       tandaiTidakJadiDaftar: 'tandaiTidakJadiDaftar',
       batalkanTidakJadiDaftar: 'batalkanTidakJadiDaftar',
       ubahRincianTidakJadi: 'ubahRincianTidakJadi',
+      tambahGuruAdmin: 'tambahGuruAdmin',
+      ubahGuruAdmin: 'ubahGuruAdmin',
+      hapusGuruAdmin: 'hapusGuruAdmin',
       simpanPengaturanGelombang: 'simpanPengaturanGelombang',
       simpanGelombangCalon: 'simpanGelombangCalon'
     };
@@ -2541,7 +2545,7 @@ function logout() {
   if (dashKetuaLogout) dashKetuaLogout.style.display = 'none';
 
 
-  ['halamanDataCalon','halamanDetailCalon','halamanKartuAkun','halamanCheckIn','halamanObservasi','halamanDetailObservasi','halamanPengaturan','halamanTahunBaru','halamanRiwayat','halamanHasilAdmin','halamanTidakJadi']
+  ['halamanDataCalon','halamanDetailCalon','halamanKartuAkun','halamanCheckIn','halamanObservasi','halamanDetailObservasi','halamanPengaturan','halamanTahunBaru','halamanRiwayat','halamanHasilAdmin','halamanTidakJadi','halamanKelolaGuru']
     .forEach(function(id) {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
@@ -7179,6 +7183,9 @@ function kembaliDetailCalon() {
       <button type="button" onclick="bukaTahunBaru()">
         🗓️ Tahun Ajaran
       </button>
+      <button type="button" onclick="bukaKelolaGuru()">
+        👥 Kelola Akun Guru
+      </button>
     </div>
 
 
@@ -7751,6 +7758,96 @@ function kembaliDetailCalon() {
         </table>
       </div>
 
+    </div>
+
+  </div>
+</div>
+
+
+<!-- =================================================
+     HALAMAN KELOLA AKUN GURU (ADMIN)
+================================================== -->
+
+<div id="halamanKelolaGuru" style="display:none; min-height:100vh; background:#f1f5f9;">
+
+  <div class="admin-container">
+
+    <div class="admin-header">
+      <div>
+        <h2>👥 Kelola Akun Guru</h2>
+        <p id="ringkasGuru">Memuat data...</p>
+      </div>
+      <button type="button" onclick="kembaliDariKelolaGuru()" class="btn-logout">← Kembali</button>
+    </div>
+
+    <div class="welcome-card">
+      <h3 style="margin:0 0 14px; color:#4a1a40;">Tambah Akun Baru</h3>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+
+        <div class="form-group" style="margin:0;">
+          <label for="guruNama">Nama Guru</label>
+          <input type="text" id="guruNama" maxlength="80" autocomplete="off" placeholder="Contoh: Siti Aminah, S.Pd">
+        </div>
+
+        <div class="form-group" style="margin:0;">
+          <label for="guruUsername">Username</label>
+          <input type="text" id="guruUsername" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="Contoh: sitiaminah">
+        </div>
+
+        <div class="form-group" style="margin:0;">
+          <label for="guruPassword">Password</label>
+          <div style="position:relative;">
+            <input type="password" id="guruPassword" maxlength="64" autocomplete="new-password" placeholder="Minimal 6 karakter" style="padding-right:46px;">
+            <button type="button" onclick="var i=document.getElementById('guruPassword');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';"
+              style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:18px;">👁️</button>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin:0;">
+          <label for="guruLevel">Level</label>
+          <select id="guruLevel" style="width:100%;padding:13px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;background:#fff;">
+            <option value="">— Pilih level —</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="KETUA">KETUA</option>
+            <option value="BENDAHARA">BENDAHARA</option>
+            <option value="OBSERVER">OBSERVER</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div id="pesanGuru" role="status" aria-live="polite" style="display:none; margin-top:14px; padding:12px; border-radius:9px; font-size:14px; line-height:1.5;"></div>
+
+      <div style="margin-top:16px;">
+        <button type="button" id="btnTambahGuru" onclick="tambahGuru()"
+          style="padding:13px 22px;border:none;border-radius:10px;background:linear-gradient(135deg, #4a1a40 0%, #35102e 52%, #230520 100%);color:white;font-weight:bold;font-size:15px;cursor:pointer;">
+          ➕ Tambah Akun
+        </button>
+      </div>
+    </div>
+
+    <div class="welcome-card">
+      <h3 style="margin:0 0 4px; color:#4a1a40;">Daftar Akun Guru</h3>
+      <p style="margin:0 0 12px; color:#64748b; font-size:13px;">Tombol Edit hanya mengubah level dan status. Akun yang sudah memiliki data observasi tidak dapat dihapus; ubah statusnya menjadi NONAKTIF.</p>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:14px; min-width:720px;">
+          <thead>
+            <tr style="background:#f6ebf3; color:#4a1a40; text-align:left;">
+              <th style="padding:12px;">No</th>
+              <th style="padding:12px;">Nama Guru</th>
+              <th style="padding:12px;">Username</th>
+              <th style="padding:12px;">Level</th>
+              <th style="padding:12px;">Status</th>
+              <th style="padding:12px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="bodyGuru">
+            <tr><td colspan="6" style="padding:20px;text-align:center;color:#64748b;">⏳ Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
   </div>
@@ -12460,6 +12557,284 @@ function kembalikanTidakJadi(idCalon) {
     '',
     'Mengembalikan calon...'
   );
+}
+
+
+/* =====================================================
+   KELOLA AKUN GURU (ADMIN)
+===================================================== */
+
+window.kelolaGuru = { data: [], idSaya: '', memuat: false, menyimpan: false };
+
+
+function bukaKelolaGuru() {
+  if (!adminCheckInValid()) {
+    alert('Halaman ini hanya dapat dibuka oleh admin.');
+    return;
+  }
+
+  const da = document.getElementById('dashboardAdmin');
+  if (da) da.style.display = 'none';
+
+  const halaman = document.getElementById('halamanKelolaGuru');
+  if (halaman) halaman.style.display = 'block';
+
+  tampilkanKotakPesan('pesanGuru', '', '');
+  muatDaftarGuru();
+}
+
+
+function kembaliDariKelolaGuru() {
+  tutupEditGuru();
+
+  const halaman = document.getElementById('halamanKelolaGuru');
+  const da = document.getElementById('dashboardAdmin');
+
+  if (halaman) halaman.style.display = 'none';
+  if (da) da.style.display = 'block';
+
+  muatStatistikAdmin();
+}
+
+
+function muatDaftarGuru(pesanSesudah) {
+  const kg = window.kelolaGuru;
+  if (!window.userLogin || kg.memuat) return;
+
+  kg.memuat = true;
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      kg.memuat = false;
+
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('pesanGuru', (hasil && hasil.message) || 'Data guru tidak dapat dibaca.', 'error');
+        return;
+      }
+
+      kg.data = hasil.data || [];
+      kg.idSaya = String(hasil.idSaya || window.userLogin.id);
+
+      tampilkanTabelGuru();
+
+      if (pesanSesudah) tampilkanKotakPesan('pesanGuru', pesanSesudah, 'success');
+    })
+    .withFailureHandler(function(error) {
+      kg.memuat = false;
+      tampilkanKotakPesan('pesanGuru', 'Gagal memuat data guru. ' + (error && error.message ? error.message : ''), 'error');
+    })
+    .getDaftarGuruAdmin(window.userLogin.id);
+}
+
+
+function badgeLevelGuru_(level) {
+  const warna = {
+    ADMIN: ['#fee2e2', '#991b1b'],
+    KETUA: ['#ede9fe', '#5b21b6'],
+    BENDAHARA: ['#fef3c7', '#92400e'],
+    OBSERVER: ['#dbeafe', '#1e40af']
+  }[level] || ['#e5e7eb', '#374151'];
+
+  return '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:' + warna[0] +
+    ';color:' + warna[1] + ';font-size:12px;font-weight:700;">' + escapeHtml(level || '-') + '</span>';
+}
+
+
+function badgeStatusGuru_(status) {
+  const aktif = status === 'AKTIF';
+  return '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:' +
+    (aktif ? '#dcfce7' : '#e5e7eb') + ';color:' + (aktif ? '#166534' : '#475569') +
+    ';font-size:12px;font-weight:700;">' + escapeHtml(status || '-') + '</span>';
+}
+
+
+function tampilkanTabelGuru() {
+  const kg = window.kelolaGuru;
+  const tbody = document.getElementById('bodyGuru');
+  const ringkas = document.getElementById('ringkasGuru');
+  if (!tbody) return;
+
+  const aktif = kg.data.filter(function(g) { return g.status === 'AKTIF'; }).length;
+  if (ringkas) ringkas.textContent = kg.data.length + ' akun • ' + aktif + ' aktif';
+
+  if (!kg.data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="padding:20px;text-align:center;color:#64748b;">Belum ada akun guru.</td></tr>';
+    return;
+  }
+
+  const sel = 'padding:12px;border-bottom:1px solid #e5e7eb;';
+
+  tbody.innerHTML = kg.data.map(function(g) {
+    const saya = g.idGuru === kg.idSaya;
+    const id = escapeHtml(g.idGuru);
+
+    const aksi = saya
+      ? '<span style="font-size:12px;color:#64748b;">Akun Anda</span>'
+      : '<button type="button" onclick="bukaEditGuru(\'' + id + '\')" ' +
+        'style="padding:7px 12px;margin-right:6px;border:1px solid #d9b8d3;border-radius:8px;background:#f3e8f1;color:#4a1a40;cursor:pointer;font-weight:bold;">Edit</button>' +
+        '<button type="button" onclick="hapusGuru(\'' + id + '\')" ' +
+        'style="padding:7px 12px;border:none;border-radius:8px;background:#b91c1c;color:#fff;cursor:pointer;font-weight:bold;">Hapus</button>';
+
+    return '<tr>' +
+      '<td style="' + sel + '">' + g.no + '</td>' +
+      '<td style="' + sel + '"><strong>' + escapeHtml(g.nama) + '</strong></td>' +
+      '<td style="' + sel + '">' + escapeHtml(g.username) + '</td>' +
+      '<td style="' + sel + '">' + badgeLevelGuru_(g.level) + '</td>' +
+      '<td style="' + sel + '">' + badgeStatusGuru_(g.status) + '</td>' +
+      '<td style="' + sel + '">' + aksi + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+
+function tambahGuru() {
+  const kg = window.kelolaGuru;
+  if (kg.menyimpan) return;
+
+  const nama = document.getElementById('guruNama').value.trim();
+  const username = document.getElementById('guruUsername').value.trim();
+  const password = document.getElementById('guruPassword').value;
+  const level = document.getElementById('guruLevel').value;
+
+  if (nama.length < 3) { tampilkanKotakPesan('pesanGuru', 'Nama guru wajib diisi.', 'error'); return; }
+  if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) {
+    tampilkanKotakPesan('pesanGuru', 'Username 3-30 karakter: huruf, angka, titik, garis bawah, atau strip (tanpa spasi).', 'error');
+    return;
+  }
+  if (password.length < 6) { tampilkanKotakPesan('pesanGuru', 'Password minimal 6 karakter.', 'error'); return; }
+  if (!level) { tampilkanKotakPesan('pesanGuru', 'Pilih level akun.', 'error'); return; }
+
+  if (!confirm('Tambah akun berikut?\n\nNama: ' + nama + '\nUsername: ' + username + '\nLevel: ' + level)) return;
+
+  kg.menyimpan = true;
+  const tombol = document.getElementById('btnTambahGuru');
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+
+  function selesai() {
+    kg.menyimpan = false;
+    tombol.disabled = false;
+    tombol.textContent = '➕ Tambah Akun';
+  }
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      selesai();
+
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('pesanGuru', (hasil && hasil.message) || 'Gagal menambah akun.', 'error');
+        return;
+      }
+
+      ['guruNama', 'guruUsername', 'guruPassword'].forEach(function(id) { document.getElementById(id).value = ''; });
+      document.getElementById('guruLevel').value = '';
+
+      muatDaftarGuru('✅ ' + (hasil.message || 'Akun ditambahkan.'));
+    })
+    .withFailureHandler(function(error) {
+      selesai();
+      tampilkanKotakPesan('pesanGuru', 'Terjadi kesalahan. ' + (error && error.message ? error.message : ''), 'error');
+    })
+    .tambahGuruAdmin({
+      idPetugas: window.userLogin.id,
+      nama: nama,
+      username: username,
+      password: password,
+      level: level
+    });
+}
+
+
+function bukaEditGuru(idGuru) {
+  const g = window.kelolaGuru.data.find(function(x) { return x.idGuru === idGuru; });
+  if (!g) return;
+
+  tutupEditGuru();
+
+  const opsi = function(daftar, dipilih) {
+    return daftar.map(function(v) {
+      return '<option value="' + v + '"' + (v === dipilih ? ' selected' : '') + '>' + v + '</option>';
+    }).join('');
+  };
+
+  const gaya = 'width:100%;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;background:#fff;';
+
+  const ov = document.createElement('div');
+  ov.id = 'editGuruOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(30,10,28,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:14px;width:100%;max-width:440px;padding:20px;">' +
+      '<h3 style="margin:0 0 2px;color:#4a1a40;">Edit Akun</h3>' +
+      '<div style="color:#64748b;font-size:13px;margin-bottom:14px;">' + escapeHtml(g.nama) + ' · ' + escapeHtml(g.username) + '</div>' +
+      '<div class="form-group"><label for="editGuruLevel">Level</label>' +
+        '<select id="editGuruLevel" style="' + gaya + '">' + opsi(['ADMIN', 'KETUA', 'BENDAHARA', 'OBSERVER'], g.level) + '</select></div>' +
+      '<div class="form-group"><label for="editGuruStatus">Status</label>' +
+        '<select id="editGuruStatus" style="' + gaya + '">' + opsi(['AKTIF', 'NONAKTIF'], g.status) + '</select></div>' +
+      '<div id="editGuruPesan" style="display:none;padding:10px;border-radius:8px;font-size:14px;"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
+        '<button type="button" onclick="tutupEditGuru()" style="padding:11px 18px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Batal</button>' +
+        '<button type="button" id="editGuruSimpan" onclick="simpanEditGuru(\'' + escapeHtml(idGuru) + '\')" style="padding:11px 18px;border-radius:10px;border:none;background:#7a2d6b;color:#fff;font-weight:700;cursor:pointer;">Simpan</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+}
+
+
+function tutupEditGuru() {
+  const ov = document.getElementById('editGuruOverlay');
+  if (ov) ov.remove();
+}
+
+
+function simpanEditGuru(idGuru) {
+  const level = document.getElementById('editGuruLevel').value;
+  const status = document.getElementById('editGuruStatus').value;
+  const tombol = document.getElementById('editGuruSimpan');
+
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan';
+
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('editGuruPesan', (hasil && hasil.message) || 'Gagal menyimpan.', 'error');
+        return;
+      }
+
+      tutupEditGuru();
+      muatDaftarGuru('✅ ' + (hasil.message || 'Tersimpan.'));
+    })
+    .withFailureHandler(function(error) {
+      tombol.disabled = false;
+      tombol.textContent = 'Simpan';
+      tampilkanKotakPesan('editGuruPesan', (error && error.message) || 'Gagal menyimpan.', 'error');
+    })
+    .ubahGuruAdmin({ idPetugas: window.userLogin.id, idGuru: idGuru, level: level, status: status });
+}
+
+
+function hapusGuru(idGuru) {
+  const g = window.kelolaGuru.data.find(function(x) { return x.idGuru === idGuru; });
+  if (!g) return;
+
+  if (!confirm('Hapus akun berikut secara permanen?\n\n' + g.nama + ' (' + g.username + ')\n\nTindakan ini tidak dapat dibatalkan. Bila hanya ingin menutup akses, gunakan Edit lalu ubah status menjadi NONAKTIF.')) return;
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      if (!hasil || !hasil.success) {
+        tampilkanKotakPesan('pesanGuru', (hasil && hasil.message) || 'Gagal menghapus akun.', 'error');
+        return;
+      }
+
+      muatDaftarGuru('✅ ' + (hasil.message || 'Akun dihapus.'));
+    })
+    .withFailureHandler(function(error) {
+      tampilkanKotakPesan('pesanGuru', 'Terjadi kesalahan. ' + (error && error.message ? error.message : ''), 'error');
+    })
+    .hapusGuruAdmin({ idPetugas: window.userLogin.id, idGuru: idGuru });
 }
 
 
