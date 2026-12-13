@@ -1991,6 +1991,11 @@ tr.baris-saudara td{background:#fffbea;}
 
       let permintaan;
 
+      // Token sesi dikirim otomatis di setiap permintaan (kecuali login)
+      if (action !== 'login' && window.userLogin && window.userLogin.token) {
+        muatan = Object.assign({}, muatan || {}, { token: window.userLogin.token });
+      }
+
       if (metode === 'GET') {
 
         const query = new URLSearchParams(
@@ -2018,6 +2023,10 @@ tr.baris-saudara td{background:#fffbea;}
             // Error yang di Apps Script berupa "throw" -> handler gagal,
             // sama seperti perilaku google.script.run aslinya.
             if (data && data.galat === true) {
+              if (data.sesiBerakhir === true) {
+                sesiBerakhir_(data.message);
+                return;
+              }
               if (gagal) gagal(new Error(data.message || 'Terjadi kesalahan.'));
               return;
             }
@@ -2027,6 +2036,16 @@ tr.baris-saudara td{background:#fffbea;}
             if (gagal) gagal(err);
           }
         );
+    }
+
+    // Token ditolak server (kedaluwarsa / akun diubah): kembali ke login
+    let sedangKeluarSesi_ = false;
+    function sesiBerakhir_(pesan) {
+      if (sedangKeluarSesi_) return;
+      sedangKeluarSesi_ = true;
+      try { alert(pesan || 'Sesi Anda sudah berakhir. Silakan login kembali.'); } catch (e) {}
+      try { hapusSesiLogin(); } catch (e) {}
+      window.location.reload();
     }
 
     function buatRunner_() {
@@ -14300,7 +14319,7 @@ function bukaRiwayatBayar(idCalon) {
  ************************************************/
 
 const KUNCI_SESI_LOGIN = 'spmb_sesi_login_v1';
-const MASA_SESI_JAM = 12;
+const MASA_SESI_JAM = 6;
 
 function daftarPenyimpananSesi_() {
   const hasil = [];
@@ -14314,7 +14333,7 @@ function daftarPenyimpananSesi_() {
 }
 
 function simpanSesiLogin(user) {
-  if (!user || !user.id || !user.role) return;
+  if (!user || !user.id || !user.role || !user.token) return;
   const teks = JSON.stringify({
     waktu: Date.now(),
     user: {
@@ -14322,7 +14341,8 @@ function simpanSesiLogin(user) {
       id: user.id,
       nama: user.nama || '',
       level: user.level || '',
-      no: user.no || ''
+      no: user.no || '',
+      token: user.token || ''
     }
   });
   daftarPenyimpananSesi_().forEach(function(gudang) {
@@ -14345,7 +14365,7 @@ function bacaSesiLogin() {
       if (!mentah) continue;
       const data = JSON.parse(mentah);
       if (
-        data && data.user && data.user.id && data.user.role &&
+        data && data.user && data.user.id && data.user.role && data.user.token &&
         Number.isFinite(data.waktu) &&
         Date.now() - data.waktu < batas
       ) {
