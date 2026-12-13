@@ -6527,7 +6527,7 @@ function kembaliDetailCalon() {
 
     </div>
 
-    <div class="statistik-grid tiga">
+    <div class="statistik-grid">
 
       <div class="stat-card">
         <div class="stat-icon">🚪</div>
@@ -6545,6 +6545,12 @@ function kembaliDetailCalon() {
         <div class="stat-icon">💰</div>
         <div class="stat-label">Total Biaya yang Pernah Dibayarkan</div>
         <div id="statKeluarTotal" class="stat-number" style="color:#166534;font-size:28px;">Rp 0</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">↩️</div>
+        <div class="stat-label">Dana yang Dikembalikan</div>
+        <div id="statKeluarKembali" class="stat-number" style="color:#b45309;font-size:28px;">Rp 0</div>
       </div>
 
     </div>
@@ -6585,7 +6591,7 @@ function kembaliDetailCalon() {
 
       <div style="overflow-x:auto;">
 
-        <table style="width:100%; border-collapse:collapse; font-size:14px; min-width:860px;">
+        <table style="width:100%; border-collapse:collapse; font-size:14px; min-width:980px;">
 
           <thead>
             <tr style="background:#f6ebf3; color:#4a1a40;">
@@ -6594,6 +6600,7 @@ function kembaliDetailCalon() {
               <th style="padding:12px; text-align:left;">Asal TK</th>
               <th style="padding:12px; text-align:left;">Gelombang</th>
               <th style="padding:12px; text-align:right;">Biaya yang Dibayarkan</th>
+              <th style="padding:12px; text-align:right;">Dana yang Dikembalikan</th>
               <th style="padding:12px; text-align:left;">Keterangan</th>
               <th style="padding:12px; text-align:left;">Tanggal Keluar</th>
               <th style="padding:12px; text-align:left;">Aksi</th>
@@ -6602,7 +6609,7 @@ function kembaliDetailCalon() {
 
           <tbody id="bodySiswaKeluar">
             <tr>
-              <td colspan="8" style="padding:20px; text-align:center;">
+              <td colspan="9" style="padding:20px; text-align:center;">
                 ⏳ Memuat data...
               </td>
             </tr>
@@ -6649,7 +6656,7 @@ function kembaliDetailCalon() {
       style="display:none; margin-bottom:16px; padding:12px; border-radius:9px; font-size:14px; line-height:1.5;"
     ></div>
 
-    <div class="statistik-grid" style="grid-template-columns:repeat(2, minmax(0, 1fr));">
+    <div class="statistik-grid statistik-tiga">
 
       <div class="stat-card">
         <div class="stat-icon">📝</div>
@@ -6663,6 +6670,13 @@ function kembaliDetailCalon() {
         <div class="stat-label">Jumlah Biaya Daftar Ulang</div>
         <div id="lapBiayaDaftarUlang" class="stat-number" style="color:#166534;font-size:28px;">Rp 0</div>
         <div id="lapDeskDaftarUlang" style="margin-top:8px;font-size:13px;color:#64748b;line-height:1.5;"></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">↩️</div>
+        <div class="stat-label">Jumlah Biaya Dikembalikan</div>
+        <div id="lapBiayaDikembalikan" class="stat-number" style="color:#b45309;font-size:28px;">Rp 0</div>
+        <div id="lapDeskDikembalikan" style="margin-top:8px;font-size:13px;color:#64748b;line-height:1.5;"></div>
       </div>
 
     </div>
@@ -6679,6 +6693,11 @@ function kembaliDetailCalon() {
 
       <div style="margin-top:6px; font-size:13px; color:#64748b;">
         Biaya Pendaftaran + Biaya Daftar Ulang
+      </div>
+
+      <div style="margin-top:12px; padding-top:12px; border-top:1px dashed #dcbcd2; font-size:14px; color:#4a1a40;">
+        Total bersih setelah dikurangi biaya dikembalikan:
+        <strong id="lapTotalBersih" style="font-size:20px;">Rp 0</strong>
       </div>
 
     </div>
@@ -12514,12 +12533,19 @@ function muatLaporanKeuangan() {
       let desk = hasil.jumlahPembayar + ' siswa sudah melakukan daftar ulang';
       if (hasil.jumlahKeluarBayar > 0) {
         desk += ' (termasuk ' + formatRupiah(hasil.nominalKeluarBayar) + ' dari ' +
-          hasil.jumlahKeluarBayar + ' siswa tidak jadi daftar, dikembalikan ' +
-          formatRupiah(hasil.nominalDikembalikan || 0) + ')';
+          hasil.jumlahKeluarBayar + ' siswa tidak jadi daftar)';
       }
       set('lapDeskDaftarUlang', desk);
 
+      set('lapBiayaDikembalikan', formatRupiah(hasil.nominalDikembalikan || 0));
+      set('lapDeskDikembalikan', hasil.jumlahKeluarBayar > 0
+        ? 'Dari ' + hasil.jumlahKeluarBayar + ' siswa tidak jadi daftar yang pernah membayar'
+        : 'Belum ada dana yang dikembalikan');
+
       set('lapTotal', formatRupiah(hasil.total));
+      set('lapTotalBersih', formatRupiah(
+        hasil.totalBersih !== undefined ? hasil.totalBersih : hasil.total - (hasil.nominalDikembalikan || 0)
+      ));
     })
     .withFailureHandler(function(error) {
       lk.memuat = false;
@@ -12583,6 +12609,7 @@ function muatSiswaKeluar() {
       set('statKeluarJumlah', Number(hasil.jumlahSiswa) || 0);
       set('statKeluarBayar', Number(hasil.jumlahPernahBayar) || 0);
       set('statKeluarTotal', formatRupiah(sk.total));
+      set('statKeluarKembali', formatRupiah(Number(hasil.totalDikembalikan) || 0));
 
       tampilkanTabelSiswaKeluar();
     })
@@ -12622,7 +12649,7 @@ function tampilkanTabelSiswaKeluar() {
 
   if (!daftar.length) {
     tbody.innerHTML =
-      '<tr><td colspan="8" style="padding:20px;text-align:center;">' +
+      '<tr><td colspan="9" style="padding:20px;text-align:center;">' +
       (sk.data.length ? 'Tidak ada data yang sesuai.' : 'Belum ada siswa yang keluar / tidak jadi daftar.') +
       '</td></tr>';
     if (tfoot) tfoot.innerHTML = '';
@@ -12638,7 +12665,17 @@ function tampilkanTabelSiswaKeluar() {
       '<td style="' + sel + '">' + escapeHtml(c.asalTk) + '</td>' +
       '<td style="' + sel + '">' + escapeHtml(c.gelombang || '-') + '</td>' +
       '<td style="' + sel + '" class="angka-kanan"><strong>' + formatRupiah(c.terbayar) + '</strong></td>' +
-      '<td style="' + sel + '">' + escapeHtml(c.keterangan || '-') + '</td>' +
+      '<td style="' + sel + '" class="angka-kanan">' +
+        (c.terbayar > 0
+          ? '<strong>' + formatRupiah(c.dikembalikan) + '</strong>' +
+            '<div style="font-size:11px;color:#64748b;">tertahan ' + formatRupiah(c.tertahan) + '</div>'
+          : '<span style="color:#94a3b8;">-</span>') +
+      '</td>' +
+      '<td style="' + sel + '">' +
+        (c.alasan ? '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3e8f1;color:#4a1a40;font-size:12px;font-weight:700;">' + escapeHtml(namaAlasanTidakJadi_(c.alasan)) + '</span>' : '') +
+        (c.keterangan ? '<div style="font-size:13px;color:#334155;margin-top:' + (c.alasan ? '4' : '0') + 'px;">' + escapeHtml(c.keterangan) + '</div>' : '') +
+        (!c.alasan && !c.keterangan ? '-' : '') +
+      '</td>' +
       '<td style="' + sel + '">' + escapeHtml(c.waktu || '-') + '</td>' +
       '<td style="' + sel + '">' +
         '<button type="button" onclick="bukaRiwayatBayar(\'' + escapeHtml(c.idCalon) + '\')" ' +
@@ -12649,12 +12686,14 @@ function tampilkanTabelSiswaKeluar() {
   }).join('');
 
   const totalTampil = daftar.reduce(function(j, c) { return j + c.terbayar; }, 0);
+  const totalKembaliTampil = daftar.reduce(function(j, c) { return j + (c.dikembalikan || 0); }, 0);
 
   if (tfoot) {
     tfoot.innerHTML =
       '<tr style="background:#f8fafc;">' +
         '<td colspan="4" style="padding:12px;font-weight:700;">Total (' + daftar.length + ' siswa)</td>' +
         '<td class="angka-kanan" style="padding:12px;font-weight:700;color:#4a1a40;">' + formatRupiah(totalTampil) + '</td>' +
+        '<td class="angka-kanan" style="padding:12px;font-weight:700;color:#b45309;">' + formatRupiah(totalKembaliTampil) + '</td>' +
         '<td colspan="3"></td>' +
       '</tr>';
   }
