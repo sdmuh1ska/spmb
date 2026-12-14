@@ -1495,6 +1495,7 @@
 }
 </style>
 <style id="cssSaudara">
+.badge-tahap2{display:inline-block;background:#e0f2fe;color:#075985;border:1px solid #bae6fd;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;}
 .peringkat-kecil{color:#7a2d6b;font-size:11px;font-weight:700;margin-left:2px;}
 .badge-saudara{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fff4cc;color:#8a5a00;border:1px solid #f1d27a;font-size:11px;font-weight:700;white-space:nowrap;}
 tr.baris-saudara td{background:#fffbea;}
@@ -7489,6 +7490,17 @@ function kembaliDetailCalon() {
           <option value="YA">⭐ Ada saudara di sekolah</option>
         </select>
 
+        <select
+          id="filterTahapAdmin"
+          onchange="filterHasilAdmin()"
+          aria-label="Filter tahap pendaftaran"
+          style="padding:12px 14px; border:1px solid #d1d5db; border-radius:10px; font-size:15px; font-family:inherit; background:white;"
+        >
+          <option value="">Semua tahap</option>
+          <option value="1">Tahap 1</option>
+          <option value="2">Tahap 2</option>
+        </select>
+
         <button
           type="button"
           id="btnMuatHasilAdmin"
@@ -9897,34 +9909,32 @@ function ringkasNamaKesiapan_(daftar, batas) {
   return tampil + (daftar.length > (batas || 8) ? ', dan ' + (daftar.length - (batas || 8)) + ' lainnya' : '');
 }
 
-function tampilkanKesiapan_(k) {
-  const el = document.getElementById('kesiapanPengumumanAdmin');
-  if (!el) return;
-
-  const nBelum = k.belumObservasi.length;
-  const nUlang = k.menungguUlang.length;
+function blokKesiapan_(t, awalan) {
+  const nBelum = t.belumObservasi.length;
+  const nUlang = t.menungguUlang.length;
   const adaTunggakan = nBelum + nUlang > 0;
+  const nama = awalan ? awalan + ': ' : '';
 
   let warna, ikon, judul, isi = '';
 
   if (adaTunggakan) {
-    warna = k.observasiSelesai
+    warna = t.observasiSelesai
       ? ['#fef2f2', '#fecaca', '#991b1b']
       : ['#fffbeb', '#fde68a', '#92400e'];
     ikon = '⚠️';
-    judul = k.observasiSelesai
+    judul = t.observasiSelesai
       ? 'Observasi dinyatakan SELESAI, tetapi masih ada calon yang belum diobservasi'
       : 'Masih ada calon yang belum selesai diobservasi';
     if (nBelum) {
       isi += '<div><b>' + nBelum + '</b> calon sudah check-in tetapi <b>belum diobservasi</b>: ' +
-        ringkasNamaKesiapan_(k.belumObservasi) + '.</div>';
+        ringkasNamaKesiapan_(t.belumObservasi) + '.</div>';
     }
     if (nUlang) {
       isi += '<div style="margin-top:4px;"><b>' + nUlang + '</b> calon <b>menunggu observasi ke-2</b>: ' +
-        ringkasNamaKesiapan_(k.menungguUlang) + '.</div>';
+        ringkasNamaKesiapan_(t.menungguUlang) + '.</div>';
     }
     isi += '<div style="margin-top:6px;font-size:13px;">Hasil calon baru bisa dibuka setelah Pengaturan → “Observasi Sudah Selesai” diubah menjadi YA.</div>';
-  } else if (k.observasiSelesai) {
+  } else if (t.observasiSelesai) {
     warna = ['#f0fdf4', '#bbf7d0', '#166534'];
     ikon = '✅';
     judul = 'Observasi dinyatakan selesai';
@@ -9936,10 +9946,24 @@ function tampilkanKesiapan_(k) {
     isi = '<div>Bila seluruh pelaksanaan observasi sudah selesai, ubah “Observasi Sudah Selesai” menjadi YA di Pengaturan agar hasil dapat diumumkan.</div>';
   }
 
-  el.innerHTML =
-    '<div style="background:' + warna[0] + ';border:1px solid ' + warna[1] + ';color:' + warna[2] +
-    ';border-radius:12px;padding:14px 18px;line-height:1.6;font-size:14px;">' +
-    '<div style="font-weight:700;margin-bottom:4px;">' + ikon + ' ' + judul + '</div>' + isi + '</div>';
+  return '<div style="background:' + warna[0] + ';border:1px solid ' + warna[1] + ';color:' + warna[2] +
+    ';border-radius:12px;padding:14px 18px;line-height:1.6;font-size:14px;margin-bottom:10px;">' +
+    '<div style="font-weight:700;margin-bottom:4px;">' + ikon + ' ' + nama + judul + '</div>' + isi + '</div>';
+}
+
+function tampilkanKesiapan_(k) {
+  const el = document.getElementById('kesiapanPengumumanAdmin');
+  if (!el) return;
+
+  const daftarTahap = Array.isArray(k.tahap) ? k.tahap : [k];
+  const aktif = daftarTahap.filter(function(t) {
+    return t.tahap === 1 || t.jumlahCalon > 0 || t.jumlahCheckIn > 0;
+  });
+  const banyak = aktif.length > 1;
+
+  el.innerHTML = aktif.map(function(t) {
+    return blokKesiapan_(t, banyak ? 'Tahap ' + t.tahap : '');
+  }).join('');
 }
 
 function muatKesiapanPengumuman() {
@@ -9971,6 +9995,7 @@ function simpanPengaturanForm(event) {
   const kosong = [];
   let akanDibukaPengumuman = false;
   let akanSelesai = false;
+  let tahapSelesai = 1;
 
   window.dataPengaturan.forEach(function(item) {
     const el = document.getElementById('pengaturan_' + item.parameter);
@@ -9989,11 +10014,12 @@ function simpanPengaturanForm(event) {
     nilai[item.parameter] = isi;
 
     if (
-      item.parameter === 'OBSERVASI_SELESAI' &&
+      (item.parameter === 'OBSERVASI_SELESAI' || item.parameter === 'OBSERVASI_SELESAI_T2') &&
       isi.toUpperCase() === 'YA' &&
       String(item.nilai).toUpperCase() !== 'YA'
     ) {
       akanSelesai = true;
+      tahapSelesai = item.parameter === 'OBSERVASI_SELESAI_T2' ? 2 : 1;
     }
 
     if (
@@ -10029,9 +10055,14 @@ function simpanPengaturanForm(event) {
     tampilkanPesanPengaturan('Memeriksa kesiapan observasi...', 'info');
 
     google.script.run
-      .withSuccessHandler(function(k) {
+      .withSuccessHandler(function(kSemua) {
         window.prosesSimpanPengaturan = false;
         tampilkanPesanPengaturan('', '');
+
+        // pakai data tahap yang sedang dinyatakan selesai
+        const k = (kSemua && kSemua.success && Array.isArray(kSemua.tahap))
+          ? Object.assign({ success: true }, kSemua.tahap.filter(function(t) { return t.tahap === tahapSelesai; })[0] || kSemua)
+          : kSemua;
 
         let lanjut = true;
         if (k && k.success && (k.belumObservasi.length || k.menungguUlang.length)) {
@@ -11115,9 +11146,12 @@ function filterHasilAdmin() {
   const hasilDipilih = pilihan ? pilihan.value : '';
   const fs = document.getElementById('filterSaudaraAdmin');
   const hanyaSaudara = !!(fs && fs.value === 'YA');
+  const ft = document.getElementById('filterTahapAdmin');
+  const tahapDipilih = ft ? ft.value : '';
 
   const daftar = window.dataHasilAdmin.filter(function(item) {
     if (hanyaSaudara && !item.saudara) return false;
+    if (tahapDipilih && String(item.tahap || 1) !== tahapDipilih) return false;
 
     if (
       hasilDipilih &&
@@ -11174,7 +11208,7 @@ function tampilkanHasilAdmin(daftar) {
     return `
       <tr${item.saudara ? ' class="baris-saudara"' : ''}>
         <td><strong>${escapeHtml(item.idCalon)}</strong></td>
-        <td>${escapeHtml(item.nama)}${item.saudara ? ' <span class="badge-saudara" title="Memiliki saudara kandung yang bersekolah di sini">⭐ Saudara</span>' : ''}</td>
+        <td>${escapeHtml(item.nama)}${Number(item.tahap) === 2 ? ' <span class="badge-tahap2" title="Pendaftar tahap 2">T2</span>' : ''}${item.saudara ? ' <span class="badge-saudara" title="Memiliki saudara kandung yang bersekolah di sini">⭐ Saudara</span>' : ''}</td>
         <td>${formatNilaiHasilAdmin(item.nilai1)}${item.peringkat1 ? ' <span class="peringkat-kecil">#' + item.peringkat1 + '</span>' : ''}</td>
         <td>${badgeHasilAdmin(item.hasil1)}</td>
         <td>${formatNilaiHasilAdmin(item.nilai2)}${item.peringkat2 ? ' <span class="peringkat-kecil">#' + item.peringkat2 + '</span>' : ''}</td>
@@ -11217,12 +11251,15 @@ function barisLaporanHasil_(item) {
     hasil2: String(item.hasil2 || ''),
     penentu: angkaHasil_(ke2 ? item.nilai2 : item.nilai1),
     peringkat: angkaHasil_(ke2 ? item.peringkat2 : item.peringkat1),
-    saudara: !!item.saudara
+    saudara: !!item.saudara,
+    tahap: Number(item.tahap) === 2 ? 2 : 1
   };
 }
 
 function urutkanLaporanHasil_(baris) {
   return baris.slice().sort(function(a, b) {
+    // peringkat dihitung per tahap: tahap 1 dahulu, tahap 2 di bawahnya
+    if (a.tahap !== b.tahap) return a.tahap - b.tahap;
     const ra = a.peringkat === null ? 1e9 : a.peringkat;
     const rb = b.peringkat === null ? 1e9 : b.peringkat;
     if (ra !== rb) return ra - rb;
@@ -11272,11 +11309,11 @@ function unduhExcelHasil() {
   if (!sumber || !sumber.length) { alert('Belum ada data hasil observasi untuk diunduh.'); return; }
 
   const baris = sumber.map(barisLaporanHasil_);
-  const judul = ['No', 'ID Calon', 'Nama', 'Nilai 1', 'Hasil 1', 'Nilai 2', 'Hasil 2',
+  const judul = ['No', 'ID Calon', 'Tahap', 'Nama', 'Nilai 1', 'Hasil 1', 'Nilai 2', 'Hasil 2',
     'Nilai Penentu', 'Peringkat', 'Hasil Akhir', 'Saudara di Sekolah'];
 
   const isi = baris.map(function(b, i) {
-    return [i + 1, b.id, b.nama,
+    return [i + 1, b.id, b.tahap, b.nama,
       b.nilai1 === null ? '' : b.nilai1, b.hasil1,
       b.nilai2 === null ? '' : b.nilai2, b.hasil2,
       b.penentu === null ? '' : b.penentu,
@@ -11294,7 +11331,7 @@ function unduhExcelHasil() {
 
     if (ada) {
       const ws = window.XLSX.utils.aoa_to_sheet([judul].concat(isi));
-      ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 34 }, { wch: 9 }, { wch: 16 }, { wch: 9 },
+      ws['!cols'] = [{ wch: 5 }, { wch: 14 }, { wch: 7 }, { wch: 34 }, { wch: 9 }, { wch: 16 }, { wch: 9 },
         { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 18 }];
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, 'Hasil Observasi');
@@ -11363,6 +11400,7 @@ function htmlCetakHasil_(pilihan) {
       return '<tr>' +
         '<td class="c">' + (i + 1) + '</td>' +
         '<td>' + escapeHtml(b.id) + '</td>' +
+        '<td class="c">' + b.tahap + '</td>' +
         '<td>' + escapeHtml(b.nama) + (b.saudara ? ' <span class="s">★ saudara</span>' : '') + '</td>' +
         '<td class="c">' + escapeHtml(teksNilaiHasil_(b.nilai1)) + '</td>' +
         '<td class="c">' + escapeHtml(teksNilaiHasil_(b.nilai2)) + '</td>' +
@@ -11375,7 +11413,7 @@ function htmlCetakHasil_(pilihan) {
       '<div class="kop">SPMB ' + escapeHtml(info.tahunPelajaran || '') + '</div>' +
       '<h1>' + escapeHtml(k.judul) + '</h1>' +
       '<div class="sub">Jumlah: ' + baris.length + ' calon · Dicetak: ' + tgl.tampil + '</div>' +
-      '<table><thead><tr><th>No</th><th>ID Calon</th><th>Nama</th><th>Nilai 1</th><th>Nilai 2</th><th>Nilai Penentu</th><th>Peringkat</th></tr></thead>' +
+      '<table><thead><tr><th>No</th><th>ID Calon</th><th>Tahap</th><th>Nama</th><th>Nilai 1</th><th>Nilai 2</th><th>Nilai Penentu</th><th>Peringkat</th></tr></thead>' +
       '<tbody>' + badan + '</tbody></table>' +
     '</section>';
   }).join('');
