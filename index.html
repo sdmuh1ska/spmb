@@ -1495,6 +1495,7 @@
 }
 </style>
 <style id="cssSaudara">
+.btn-tahap2{margin-top:6px;display:block;padding:6px 10px;border:1px solid #bae6fd;border-radius:8px;background:#e0f2fe;color:#075985;cursor:pointer;font-weight:700;font-size:12px;font-family:inherit;}
 .badge-tahap2{display:inline-block;background:#e0f2fe;color:#075985;border:1px solid #bae6fd;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;}
 .peringkat-kecil{color:#7a2d6b;font-size:11px;font-weight:700;margin-left:2px;}
 .badge-saudara{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fff4cc;color:#8a5a00;border:1px solid #f1d27a;font-size:11px;font-weight:700;white-space:nowrap;}
@@ -1985,6 +1986,7 @@ tr.baris-saudara td{background:#fffbea;}
       tambahGuruAdmin: 'tambahGuruAdmin',
       ubahGuruAdmin: 'ubahGuruAdmin',
       resetPasswordGuru: 'resetPasswordGuru',
+      pindahkanKeTahap2: 'pindahkanKeTahap2',
       hapusGuruAdmin: 'hapusGuruAdmin',
       simpanPengaturanGelombang: 'simpanPengaturanGelombang',
       simpanGelombangCalon: 'simpanGelombangCalon'
@@ -7510,6 +7512,10 @@ function kembaliDetailCalon() {
           ↻ Muat Ulang
         </button>
 
+        <button type="button" id="btnPindahSemuaT2" onclick="pindahkanTampilanKeTahap2()" style="display:none; padding:12px 18px; border:1px solid #bae6fd; border-radius:10px; background:#e0f2fe; color:#075985; cursor:pointer; font-weight:bold; font-family:inherit;">
+          ➡️ Daftarkan yang tampil ke Tahap 2
+        </button>
+
         <button type="button" id="btnExcelHasil" onclick="unduhExcelHasil()"
           style="padding:12px 18px; border:1px solid #86efac; border-radius:10px; background:#f0fdf4; color:#166534; cursor:pointer; font-weight:bold; font-family:inherit;">
           📊 Unduh Excel
@@ -11168,6 +11174,7 @@ function filterHasilAdmin() {
 
   window.hasilAdminTersaring = daftar;
   tampilkanHasilAdmin(daftar);
+  perbaruiTombolPindahSemua_();
 }
 
 
@@ -11216,9 +11223,101 @@ function tampilkanHasilAdmin(daftar) {
         <td>${badgeHasilAdmin(item.hasilAkhir)}</td>
         <td>${(String(item.hasil1 || '').trim() || Number(item.nilai1) > 0)
           ? `<button type="button" class="btn-edit-obs" data-id="${escapeHtml(item.idCalon)}" onclick="bukaEditObservasi(this.dataset.id)">✏️ Edit</button>`
-          : '<span style="color:#94a3b8;">-</span>'}</td>
+          : '<span style="color:#94a3b8;">-</span>'}${aksiTahap2Hasil_(item)}</td>
       </tr>`;
   }).join('');
+}
+
+/* =====================================================
+   PINDAHKAN CALON TIDAK DITERIMA (TAHAP 1) KE TAHAP 2
+   Data tahap 1 tidak diubah; dibuat pendaftaran baru
+   dengan biodata yang sama (ID, username, password baru).
+===================================================== */
+function bisaPindahTahap2_(item) {
+  return Number(item.tahap || 1) === 1 &&
+    String(item.hasilAkhir || '').trim().toUpperCase() === 'TIDAK DITERIMA' &&
+    !item.dipindahKe;
+}
+
+function aksiTahap2Hasil_(item) {
+  if (item.dipindahKe) {
+    return '<div style="margin-top:6px;font-size:11px;color:#075985;">➡️ Tahap 2: ' + escapeHtml(item.dipindahKe) + '</div>';
+  }
+  if (Number(item.tahap) === 2 && item.asal) {
+    return '<div style="margin-top:6px;font-size:11px;color:#075985;">dari ' + escapeHtml(item.asal) + '</div>';
+  }
+  if (!bisaPindahTahap2_(item)) return '';
+  return '<button type="button" class="btn-tahap2" data-id="' + escapeHtml(item.idCalon) + '" ' +
+    'onclick="pindahkanKeTahap2(this.dataset.id)">➡️ Tahap 2</button>';
+}
+
+function perbaruiTombolPindahSemua_() {
+  const tombol = document.getElementById('btnPindahSemuaT2');
+  if (!tombol) return;
+  const ada = (window.hasilAdminTersaring || []).filter(bisaPindahTahap2_).length;
+  const f = document.getElementById('filterHasilAkhirAdmin');
+  const hanyaTidakDiterima = f && f.value === 'TIDAK DITERIMA';
+  tombol.style.display = ada && hanyaTidakDiterima ? '' : 'none';
+  tombol.textContent = '➡️ Daftarkan ' + ada + ' yang tampil ke Tahap 2';
+}
+
+function pindahkanTampilanKeTahap2() {
+  const daftar = (window.hasilAdminTersaring || []).filter(bisaPindahTahap2_);
+  if (!daftar.length) return;
+  kirimPindahTahap2_(daftar.map(function(d) { return d.idCalon; }), daftar.length + ' calon yang tampil');
+}
+
+function pindahkanKeTahap2(idCalon) {
+  const item = window.dataHasilAdmin.find(function(d) { return d.idCalon === idCalon; });
+  if (!item) return;
+  kirimPindahTahap2_([idCalon], item.nama + ' (' + idCalon + ')');
+}
+
+function kirimPindahTahap2_(daftarId, uraian) {
+  if (!adminCheckInValid()) return;
+  if (window.sedangPindahTahap2) return;
+
+  const lanjut = confirm(
+    'Daftarkan ' + uraian + ' ke TAHAP 2?\n\n' +
+    '• Data dan hasil tahap 1 TIDAK berubah.\n' +
+    '• Dibuat pendaftaran baru dengan biodata yang sama, ID, username, dan password baru.\n' +
+    '• Nilai observasi lama tidak ikut; calon harus check-in dan observasi lagi.\n' +
+    '• Hanya calon dengan hasil TIDAK DITERIMA yang dapat diproses.\n\n' +
+    'Lanjutkan?'
+  );
+  if (!lanjut) return;
+
+  window.sedangPindahTahap2 = true;
+
+  google.script.run
+    .withSuccessHandler(function(hasil) {
+      window.sedangPindahTahap2 = false;
+      if (!hasil || (!hasil.success && !(hasil.ditolak && hasil.ditolak.length))) {
+        alert((hasil && hasil.message) || 'Gagal memindahkan calon.');
+        return;
+      }
+
+      const baris = (hasil.dipindahkan || []).map(function(h) {
+        return h.nama + ' → ' + h.idBaru + ' | ' + h.username + ' | ' + h.password;
+      });
+      const tolak = (hasil.ditolak || []).map(function(t) {
+        return (t.nama || t.idCalon) + ': ' + t.alasan;
+      });
+
+      alert(
+        (hasil.message || '') +
+        (baris.length ? '\n\nAkun baru (nama → ID | username | password):\n' + baris.slice(0, 15).join('\n') +
+          (baris.length > 15 ? '\n… dan ' + (baris.length - 15) + ' lainnya (lihat Kartu Akun / Data Calon)' : '') : '') +
+        (tolak.length ? '\n\nTidak diproses:\n' + tolak.slice(0, 8).join('\n') : '')
+      );
+
+      muatHasilAdmin();
+    })
+    .withFailureHandler(function(error) {
+      window.sedangPindahTahap2 = false;
+      alert('Gagal memindahkan calon. ' + (error && error.message ? error.message : ''));
+    })
+    .pindahkanKeTahap2({ idPetugas: window.userLogin.id, idCalonList: daftarId });
 }
 
 /* =====================================================
